@@ -7,10 +7,14 @@
 namespace tide {
 // All path handling is wide to support non-ASCII Windows account names.
 enum class LoadResult { Empty, Current, Backup, Damaged };
+Language languageForWindowsUI(LANGID uiLanguage);
 struct Storage {
     std::wstring dir;
     bool backupOnly = false;
     bool configure(bool portable);
+    // Keep the UI preference separate from the v0.1.0 progress format.
+    bool readLanguage(Language& language) const;
+    bool saveLanguage(Language language) const;
     LoadResult load(Profile& profile);
     bool save(const Profile& profile);
 };

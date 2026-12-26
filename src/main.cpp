@@ -9,18 +9,31 @@
 
 namespace tide {
 namespace {
-const wchar_t WindowName[] = L"沉铃   /   SUNKEN BELL";
+constexpr Text WindowName{L"沉铃   /   SUNKEN BELL", L"Sunken Bell"};
 const wchar_t WindowClass[] = L"SunkenBell.Wuting.Native";
-const wchar_t Usage[] = L"沉铃  Sunken Bell     Windows x64\r\n\r\n"
-                        L"一款离线恐怖探索平台游戏。双击运行，或使用下列启动选项。\r\n"
-                        L"SunkenBell.exe [--portable] [--windowed] [--mute] [-h | --help]\r\n\r\n"
-                        L"  --portable    将存档放在程序旁的 save 文件夹\r\n"
-                        L"  --windowed    以窗口模式启动，忽略已保存的全屏设置\r\n"
-                        L"  --mute        本次启动不打开音频设备\r\n"
-                        L"  -h, --help    显示帮助并退出\r\n\r\n"
-                        L"示例   SunkenBell.exe --portable --windowed\r\n"
-                        L"方向键或 WASD 选择，回车确定。Esc 暂停，F11 切换全屏。\r\n"
-                        L"正常退出或查看帮助返回 0，初始化失败返回 1，参数错误返回 2。";
+const wchar_t EnglishUsage[] =
+    L"Sunken Bell     Windows x64\r\n\r\n"
+    L"An offline horror platform adventure. Run without options to play.\r\n"
+    L"SunkenBell.exe [--portable] [--windowed] [--mute] [-h | --help]\r\n\r\n"
+    L"  --portable    Save progress and language in save beside the executable\r\n"
+    L"  --windowed    Start in a window even if fullscreen was saved\r\n"
+    L"  --mute        Skip audio for this session\r\n"
+    L"  -h, --help    Show help and exit\r\n\r\n"
+    L"Example   SunkenBell.exe --portable --windowed\r\n"
+    L"Arrows or WASD to select, Enter to confirm. Esc pauses. F11 toggles fullscreen.\r\n"
+    L"Change the language in Settings on the title or pause menu.\r\n"
+    L"Exit codes   0 normal or help, 1 startup failure, 2 invalid option.";
+const wchar_t ChineseUsage[] = L"沉铃  Sunken Bell     Windows x64\r\n\r\n"
+                               L"一款离线恐怖探索平台游戏。双击运行，或使用下列启动选项。\r\n"
+                               L"SunkenBell.exe [--portable] [--windowed] [--mute] [-h | --help]\r\n\r\n"
+                               L"  --portable    将存档放在程序旁的 save 文件夹\r\n"
+                               L"  --windowed    以窗口模式启动，忽略已保存的全屏设置\r\n"
+                               L"  --mute        本次启动不打开音频设备\r\n"
+                               L"  -h, --help    显示帮助并退出\r\n\r\n"
+                               L"示例   SunkenBell.exe --portable --windowed\r\n"
+                               L"方向键或 WASD 选择，回车确定。Esc 暂停，F11 切换全屏。\r\n"
+                               L"主菜单或暂停菜单的游戏设置中可以切换语言。\r\n"
+                               L"正常退出或查看帮助返回 0，初始化失败返回 1，参数错误返回 2。";
 struct Launch {
     bool portable = false, mute = false, windowed = false, help = false, error = false;
     Launch() {
@@ -44,7 +57,12 @@ struct Launch {
         LocalFree(args);
     }
 };
-void help(bool error) {
+void help(bool error, bool portable) {
+    Storage settings;
+    Language language;
+    if (!settings.configure(portable) || !settings.readLanguage(language))
+        language = languageForWindowsUI(GetUserDefaultUILanguage());
+    const wchar_t* Usage = language == Language::English ? EnglishUsage : ChineseUsage;
     DWORD written = 0;
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
     if (!out || out == INVALID_HANDLE_VALUE || GetFileType(out) == FILE_TYPE_UNKNOWN) {
@@ -61,7 +79,8 @@ void help(bool error) {
         if (n > 0)
             WriteFile(out, bytes, DWORD(n - 1), &written, nullptr);
     } else
-        MessageBoxW(nullptr, Usage, WindowName, MB_OK | (error ? MB_ICONWARNING : MB_ICONINFORMATION));
+        MessageBoxW(nullptr, Usage, WindowName.in(language),
+                    MB_OK | (error ? MB_ICONWARNING : MB_ICONINFORMATION));
 }
 bool copyText(HWND window, const wchar_t* value) {
     const SIZE_T bytes = (std::wcslen(value) + 1) * sizeof(wchar_t);
@@ -96,6 +115,7 @@ struct Window {
     Renderer renderer{};
     Audio audio{};
     Storage files{};
+    Language displayedLanguage = Language::Chinese;
     Controller controller{};
     HWND hwnd = nullptr;
     BITMAPINFO bmi{};
@@ -345,6 +365,12 @@ struct Window {
         Profile profile{};
         bool configured = files.configure(launch.portable);
         auto found = configured ? files.load(profile) : LoadResult::Damaged;
+        // Consult the user's Windows display language only on a first run
+        // (or if the preference file is unavailable or invalid).
+        bool knownLanguage = configured && files.readLanguage(displayedLanguage);
+        if (!knownLanguage)
+            displayedLanguage = languageForWindowsUI(GetUserDefaultUILanguage());
+        game.language = displayedLanguage;
         recovery = found == LoadResult::Backup;
         allowWrite = configured;
         if (launch.windowed)
@@ -374,9 +400,12 @@ struct Window {
         RECT rc{0, 0, W * scale, H * scale};
         AdjustWindowRectEx(&rc, WS_OVERLAPPEDWINDOW, FALSE, 0);
         int width = rc.right - rc.left, height = rc.bottom - rc.top;
-        if (!CreateWindowExW(0, WindowClass, WindowName, WS_OVERLAPPEDWINDOW, desktop.left + (sw - width) / 2,
-                             desktop.top + (sh - height) / 2, width, height, nullptr, nullptr, app, this))
+        if (!CreateWindowExW(0, WindowClass, game.tr(WindowName), WS_OVERLAPPEDWINDOW,
+                             desktop.left + (sw - width) / 2, desktop.top + (sh - height) / 2, width, height,
+                             nullptr, nullptr, app, this))
             return false;
+        if (!knownLanguage)
+            game.languageSaveFailed = !files.saveLanguage(game.language);
         game.silent = launch.mute || !audio.start();
         bounds();
         renderer.draw(game);
@@ -406,6 +435,11 @@ struct Window {
             taps = in.pressed;
         if (game.quitting)
             return;
+        if (displayedLanguage != game.language) {
+            displayedLanguage = game.language;
+            SetWindowTextW(hwnd, game.tr(WindowName));
+            game.languageSaveFailed = !files.saveLanguage(game.language);
+        }
         if (game.mode == Mode::About && game.copyRequest >= 0 && game.copyRequest < 2) {
             game.copyStatus = copyText(hwnd, Contacts[game.copyRequest]) ? 1 : -1;
             game.copyRequest = -1;
@@ -418,10 +452,10 @@ struct Window {
         renderer.draw(game);
         if (recovery && game.mode == Mode::Title) {
             auto& c = renderer.image;
-            c.text(240, 7, L"已从备用存档恢复", Gold, 12, Align::Center);
+            c.text(240, 7, game.tr(L"已从备用存档恢复", L"Restored from backup"), Gold, 12, Align::Center);
         }
-        if (game.silent && game.mode == Mode::Options)
-            renderer.image.text(240, 0, L"音频设备未启用", Gold, 12, Align::Center);
+        if (game.silent && game.mode == Mode::Options && !game.languageSaveFailed && !game.saveFailed)
+            renderer.image.text(240, 0, game.tr(L"音频设备未启用", L"Audio disabled"), Gold, 12, Align::Center);
         painted = true;
         HDC dc = GetDC(hwnd);
         present(dc, false);
@@ -505,13 +539,16 @@ int WINAPI wWinMain(HINSTANCE app, HINSTANCE, PWSTR, int show) {
     using namespace tide;
     Launch launch;
     if (launch.error || launch.help) {
-        help(launch.error);
+        help(launch.error, launch.portable);
         return launch.error ? 2 : 0;
     }
     auto state = std::make_unique<Window>();
     if (!state->start(app, show, launch)) {
         if (show != SW_HIDE)
-            MessageBoxW(nullptr, L"无法创建游戏窗口。请检查桌面和显示设备。", WindowName, MB_OK | MB_ICONERROR);
+            MessageBoxW(nullptr,
+                        state->game.tr(L"无法创建游戏窗口。请检查桌面和显示设备。",
+                                       L"Could not create the game window. Check your display settings."),
+                        state->game.tr(WindowName), MB_OK | MB_ICONERROR);
         return 1;
     }
     return state->loop();

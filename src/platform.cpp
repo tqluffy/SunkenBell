@@ -128,6 +128,60 @@ bool exists(const std::wstring& path) {
     return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES;
 }
 } // namespace
+Language languageForWindowsUI(LANGID uiLanguage) {
+    return PRIMARYLANGID(uiLanguage) == LANG_CHINESE ? Language::Chinese : Language::English;
+}
+
+bool Storage::readLanguage(Language& language) const {
+    if (dir.empty())
+        return false;
+    HANDLE file = CreateFileW((dir + L"\\language.txt").c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE,
+                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    char bytes[5]{};
+    DWORD length = 0;
+    bool ok = ReadFile(file, bytes, sizeof bytes, &length, nullptr) != FALSE;
+    CloseHandle(file);
+    if (!ok)
+        return false;
+    if (length && bytes[length - 1] == '\n')
+        --length;
+    if (length && bytes[length - 1] == '\r')
+        --length;
+    if (length != 2)
+        return false;
+    if (bytes[0] == 'e' && bytes[1] == 'n')
+        language = Language::English;
+    else if (bytes[0] == 'z' && bytes[1] == 'h')
+        language = Language::Chinese;
+    else
+        return false;
+    return true;
+}
+
+bool Storage::saveLanguage(Language language) const {
+    if (dir.empty())
+        return false;
+    if (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
+        return false;
+    const auto temp = dir + L"\\language-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    HANDLE file =
+        CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    const char* code = language == Language::Chinese ? "zh" : "en";
+    DWORD count = 0;
+    bool ok = WriteFile(file, code, 2, &count, nullptr) && count == 2 && FlushFileBuffers(file);
+    CloseHandle(file);
+    if (ok)
+        ok = MoveFileExW(temp.c_str(), (dir + L"\\language.txt").c_str(),
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+    if (!ok)
+        DeleteFileW(temp.c_str());
+    return ok;
+}
+
 bool Storage::configure(bool portable) {
     if (portable) {
         wchar_t path[32768]{};

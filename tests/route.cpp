@@ -118,7 +118,7 @@ struct Planner {
     Game game{};
     Path plan;
     unsigned last = 0;
-    bool verbose = false, minimal = false;
+    bool verbose = false, minimal = false, english = false;
     int searched = 0, worst = 0;
     void print() const {
         auto& a = game.run();
@@ -395,6 +395,17 @@ struct Planner {
     }
     void campaign(unsigned seed, bool reverse) {
         game.init({}, seed ? seed : 261226, 12122);
+        if (english) {
+            // Changing the language is itself part of the verified input tape.
+            for (int i = 0; i < 3; ++i)
+                tap(Down);
+            tap(Use);
+            tap(Right);
+            tap(Back);
+            for (int i = 0; i < 3; ++i)
+                tap(Up);
+            require(game.mode == Mode::Title && game.english(), "Could not enter English mode");
+        }
         if (seed) {
             tap(Down);
             tap(Use);
@@ -483,8 +494,9 @@ struct Planner {
             unsigned prev = 0;
             for (unsigned key : plan)
                 step(replay, prev, key);
-            require(replay.mode == Mode::Title && replay.data.endings == 1 && replay.data.wins == 1 &&
-                        !replay.run().relics && !replay.run().assisted && replay.hpMax() == 4,
+            require(replay.english() == english && replay.mode == Mode::Title && replay.data.endings == 1 &&
+                        replay.data.wins == 1 && !replay.run().relics && !replay.run().assisted &&
+                        replay.hpMax() == 4,
                     "No-relic playthrough failed");
             std::printf("Seed %06u %s-first, no relics, default health, title to credits, %zu input ticks.\n",
                         seed, reverse ? "east" : "west", plan.size());
@@ -534,7 +546,8 @@ struct Planner {
         unsigned prev = 0;
         for (unsigned key : plan)
             step(replay, prev, key);
-        require(replay.mode == Mode::Title && replay.data.endings == 7 && replay.data.wins == 3,
+        require(replay.english() == english && replay.mode == Mode::Title && replay.data.endings == 7 &&
+                    replay.data.wins == 3,
                 "Replay did not reach all three endings");
         require(bits(replay.run().visited) == RoomCount && bits(replay.run().relics) == MemoryCount,
                 "Not all rooms and relics visited");
@@ -549,8 +562,9 @@ struct Planner {
 };
 void help() {
     std::puts("tide_route - find and replay a complete unassisted run using game input\n"
-              "Usage: tide_route --verify [--east] [--minimal] [--seed N] [--verbose] [--save PATH]\n"
+              "Usage: tide_route --verify [--east] [--english] [--minimal] [--seed N] [--verbose] [--save PATH]\n"
               "  --verify    Test the whole game from title to credits and all endings\n"
+              "  --english   Switch to English via Settings before starting\n"
               "  --east      Collect double jump first (default: dash first)\n"
               "  --seed N    0 for story, 1..999999 for a remixed dive\n"
               "  --minimal   Skip relics and optional rooms, complete one ending\n"
@@ -586,7 +600,9 @@ int main(int argc, char** argv) {
                     return 2;
                 }
                 seed = unsigned(value);
-            } else if (key == "--minimal")
+            } else if (key == "--english")
+                p.english = true;
+            else if (key == "--minimal")
                 p.minimal = true;
             else if (key == "--verbose")
                 p.verbose = true;

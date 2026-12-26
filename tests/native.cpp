@@ -26,7 +26,7 @@ struct Sandbox {
     }
     ~Sandbox() {
         std::error_code ec;
-        for (auto file : {L"profile.sav", L"profile.bak"})
+        for (auto file : {L"profile.sav", L"profile.bak", L"language.txt"})
             fs::remove(root / L"save" / file, ec);
         fs::remove(root / L"save", ec);
         fs::remove(root / L"SunkenBell.exe", ec);
@@ -86,6 +86,26 @@ struct Process {
         key(vk, false);
         Sleep(wait);
     }
+    void expectLanguage(Storage& files, Language expected) {
+        for (int i = 0; i < 60; i++) {
+            wchar_t label[94]{};
+            GetWindowTextW(hwnd, label, int(std::size(label)));
+            const auto title = expected == Language::English ? L"Sunken Bell" : L"沉铃   /   SUNKEN BELL";
+            Language pref;
+            if (files.readLanguage(pref) && pref == expected && std::wcscmp(label, title) == 0)
+                return;
+            Sleep(25);
+        }
+        throw std::runtime_error("Language preference or live window title mismatch");
+    }
+    void click(int px, int py) {
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        int x = px * rc.right / W, y = py * rc.bottom / H;
+        PostMessageW(hwnd, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+        PostMessageW(hwnd, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+        Sleep(170);
+    }
     void report() {
         PROCESS_MEMORY_COUNTERS_EX counters{};
         GetProcessMemoryInfo(pi.hProcess, reinterpret_cast<PROCESS_MEMORY_COUNTERS*>(&counters), sizeof counters);
@@ -105,6 +125,22 @@ struct Process {
 void nativeFiles() {
     Sandbox box;
     auto& s = box.files;
+    for (auto id : {0x0804, 0x0404, 0x0c04, 0x1004, 0x1404, 0x7804, 0x7c04})
+        require(languageForWindowsUI(LANGID(id)) == Language::Chinese, "Chinese UI language should use Chinese");
+    for (auto id : {0x0409, 0x0809, 0x040c, 0x0411, 0x0412, 0x0407, 0x0000})
+        require(languageForWindowsUI(LANGID(id)) == Language::English,
+                "Non-Chinese UI language should use English");
+    Language language = Language::Chinese;
+    require(!s.readLanguage(language), "Fresh language store must be empty");
+    require(s.saveLanguage(Language::English) && s.readLanguage(language) && language == Language::English,
+            "Cannot save English preference before creating a story");
+    require(s.saveLanguage(Language::Chinese) && s.readLanguage(language) && language == Language::Chinese,
+            "Cannot replace language preference");
+    {
+        std::ofstream corrupt(fs::path(s.dir) / L"language.txt");
+        corrupt << "bad";
+    }
+    require(!s.readLanguage(language), "Invalid preference accepted");
     Profile p, loaded;
     require(s.load(p) == LoadResult::Empty, "Fresh save folder should be empty");
     Game g;
@@ -132,7 +168,10 @@ void nativeFiles() {
     require(s.save(p), "Rotating the backup failed");
     fs::path current = fs::path(s.dir) / L"profile.sav";
     auto size = fs::file_size(current);
-    require(size > 200 && size < 512, "Unexpected size");
+    require(size == 288, "Save format must remain compatible with v0.1.0");
+    require(s.saveLanguage(Language::English) && s.load(loaded) == LoadResult::Current &&
+                loaded.runs[0].rings == 87 && loaded.runs[1].seed == 123456,
+            "Language change modified the save");
     {
         std::fstream f(current, std::ios::in | std::ios::out | std::ios::binary);
         f.seekp(23);
@@ -155,14 +194,59 @@ void nativeFiles() {
         "Portable save schema (%llu bytes): two slots, 64-bit fields, rotation, corruption and recovery OK.\n",
         static_cast<unsigned long long>(size));
 }
+// Use an actual pre-localisation binary for an optional migration test.
+// Only an isolated portable game directory is touched.
+void upgradeSmoke(const fs::path& prior, const fs::path& current) {
+    Sandbox box;
+    auto game = box.root / L"SunkenBell.exe";
+    fs::copy_file(prior, game);
+    {
+        Process p;
+        p.open(game);
+        p.tap(VK_RETURN, 400);
+        p.tap(VK_ESCAPE, 160);
+        p.tap('J');
+        p.close();
+    }
+    Profile before, after;
+    require(box.files.load(before) == LoadResult::Current && before.runs[0].rings == 1,
+            "Legacy profile unreadable");
+    const auto expected = languageForWindowsUI(GetUserDefaultUILanguage());
+    Language language;
+    require(!box.files.readLanguage(language), "Expected a legacy save without a language preference");
+    fs::copy_file(current, game, fs::copy_options::overwrite_existing);
+    {
+        Process p;
+        p.open(game);
+        p.expectLanguage(box.files, expected);
+        p.tap(VK_RETURN, 430);
+        p.tap('J');
+        p.close();
+    }
+    require(box.files.load(after) == LoadResult::Current && after.runs[0].rings == 2 &&
+                after.runs[0].ticks > before.runs[0].ticks && after.runs[0].room == before.runs[0].room,
+            "Upgrading changed the checkpoint");
+    std::puts("Read a pre-language save, applied the Windows default, continued and saved successfully.");
+}
 void windowSmoke(const fs::path& exe) {
     Sandbox box;
     auto game = box.root / L"SunkenBell.exe";
     fs::copy_file(exe, game);
     Profile a{}, b{};
+    const auto initial = languageForWindowsUI(GetUserDefaultUILanguage());
+    const auto other = initial == Language::Chinese ? Language::English : Language::Chinese;
     {
         Process p;
         p.open(game);
+        p.expectLanguage(box.files, initial);
+        p.tap(VK_DOWN);
+        p.tap(VK_DOWN);
+        p.tap(VK_DOWN);
+        p.tap(VK_RETURN);
+        p.tap(VK_RIGHT);
+        p.expectLanguage(box.files, other);
+        require(box.files.load(a) == LoadResult::Empty, "Changing language created a story save");
+        p.tap(VK_ESCAPE);
         // Open the about card via real WM_LBUTTONDOWN, then use the keyboard.
         // No copy is requested, so an existing clipboard stays untouched.
         RECT rc{};
@@ -209,15 +293,26 @@ void windowSmoke(const fs::path& exe) {
     {
         Process p;
         p.open(game);
+        p.expectLanguage(box.files, other);
         p.tap(VK_RETURN, 480);
         p.tap('J');
         p.tap(VK_ESCAPE);
+        p.click(200, 172); // settings on pause
+        p.click(345, 60);  // language
+        p.expectLanguage(box.files, initial);
+        p.close();
+    }
+    {
+        Process p;
+        p.open(game);
+        p.expectLanguage(box.files, initial);
         p.close();
     }
     require(box.files.load(b) == LoadResult::Current && b.runs[0].ticks > a.runs[0].ticks &&
                 b.runs[0].rings > a.runs[0].rings && b.runs[0].room == a.runs[0].room,
             "Continue failed to restore checkpoint");
-    std::puts("Hidden Win32 launch, author menu, game input, map, journal, fullscreen, portable write, resume and "
+    std::puts("Hidden Win32 launch, system language, title and pause switching, restart, author menu, game input, "
+              "map, journal, fullscreen, portable write, resume and "
               "shutdown OK.");
 }
 void audioSmoke() {

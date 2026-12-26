@@ -1,4 +1,5 @@
 #pragma once
+#include "language.hpp"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -116,7 +117,7 @@ struct Door {
 };
 struct Room {
     int id = 0, col = 0, row = 0;
-    const wchar_t* name = L"";
+    Text name;
     Zone zone = Zone::Shore;
     int motif = 0; // principal landmark in the background
     Door exits[4]{};
@@ -145,8 +146,8 @@ struct World {
 };
 extern const int Phones[TelCount];
 extern const int Relics[MemoryCount];
-extern const wchar_t* const ZoneNames[];
-extern const wchar_t* const BossNames[];
+extern const Text ZoneNames[7];
+extern const Text BossNames[6];
 
 inline int bits(uint64_t v) {
     int n = 0;

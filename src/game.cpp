@@ -141,21 +141,22 @@ const Knot* Game::currentKnot() const {
 const Pair* Game::currentPair() const {
     return !cleared() && sequence < room().pairs.n ? &room().pairs[sequence] : nullptr;
 }
-const wchar_t* Game::task() const {
+Text Game::task() const {
     if (currentPair())
-        return charged() ? L"别再敲铃，赶到青色踏板上" : L"站上金色踏板敲铃，再去踩青色踏板";
+        return charged() ? Text{L"别再敲铃，赶到青色踏板上", L"Reach the blue plate without ringing again."}
+                         : Text{L"站上金色踏板敲铃，再去踩青色踏板", L"Ring on gold, then stand on blue."};
     if (has(Post) && !has(Letter) && room().id < MainRooms)
-        return L"在任意沿线电话选择「夜间投递」";
+        return Text{L"在任意沿线电话选择「夜间投递」", L"Choose Night Mail at any phone."};
     if (fighting())
-        return L"避开红光，靠近亮起的铃桩敲铃";
+        return Text{L"避开红光，靠近亮起的铃桩敲铃", L"Avoid red marks. Ring at the lit posts."};
     if (currentKnot())
-        return L"按亮起的次序，靠近铃桩敲铃";
+        return Text{L"按亮起的次序，靠近铃桩敲铃", L"Ring beside each post as it lights up."};
     if (room().id == 10 && !has(West))
-        return L"唤醒病房中央的大钟";
+        return Text{L"唤醒病房中央的大钟", L"Wake the bell in the middle of Vine Ward."};
     if (room().id == 20 && !has(East))
-        return L"唤醒广播室中央的大钟";
+        return Text{L"唤醒广播室中央的大钟", L"Wake the bell in the Radio Room."};
     if (room().id == 33 && !has(Abyss))
-        return L"唤醒失物招领处的大钟";
+        return Text{L"唤醒失物招领处的大钟", L"Wake the bell in Lost and Found."};
     return objective(run().flags, room().id);
 }
 void Game::sound(Sfx type, float x, int pitch) {
@@ -280,13 +281,21 @@ void Game::wakeRoom(bool first) {
             run().seen |= bit(12 + n);
             Script s;
             if (n == 1)
-                s.add(L"没有拿起的听筒", L"「姐姐，你现在是一个人吗？」", L"「那为什么我听得见两个人在喘气？」");
+                s.add(
+                    Text{L"没有拿起的听筒", L"Receiver on the Hook"},
+                    Text{L"「姐姐，你现在是一个人吗？」", L"\"Sis, are you down there all by yourself?\""},
+                    Text{L"「那为什么我听得见两个人在喘气？」", L"\"Then why can I hear two people breathing?\""});
             if (n == 2)
-                s.add(L"没有拿起的听筒", L"我按住胸口。电话里的心跳却没有慢下来。",
-                      L"它问我，能不能把头盔借给它戴一下。");
+                s.add(Text{L"没有拿起的听筒", L"Receiver on the Hook"},
+                      Text{L"我按住胸口。电话里的心跳却没有慢下来。",
+                           L"I held my breath. The heartbeat on the line raced on."},
+                      Text{L"它问我，能不能把头盔借给它戴一下。", L"It asked if it could try on my helmet."});
             if (n == 3)
-                s.add(L"没有拿起的听筒", L"「别让水里那个孩子跟着你上来，姐姐。」",
-                      L"听筒里传来急促的敲击。有人把电话线咬断了。");
+                s.add(Text{L"没有拿起的听筒", L"Receiver on the Hook"},
+                      Text{L"「别让水里那个孩子跟着你上来，姐姐。」",
+                           L"\"Sis, don't let the child in the water follow you up.\""},
+                      Text{L"听筒里传来急促的敲击。有人把电话线咬断了。",
+                           L"A frantic tapping. Something bit through the line."});
             talk(s);
             sound(Sfx::Phone, 157);
             apparition = 2.4f;
@@ -302,50 +311,63 @@ void Game::wakeRoom(bool first) {
         return;
     }
     if (currentPair()) {
-        teach(L"站上金色踏板敲铃，再赶到青色踏板。途中别再敲", 5);
+        teach(Text{L"站上金色踏板敲铃，再赶到青色踏板。途中别再敲",
+                   L"Ring on the gold plate. Get to blue without ringing again."},
+              5);
         return;
     }
     if (room().id == 39 && has(Post) && !has(Letter)) {
-        teach(L"新线路已开通。返回司铃台的电话，选择「夜间投递」", 8);
+        teach(Text{L"新线路已开通。返回司铃台的电话，选择「夜间投递」",
+                   L"New line. Use the phone on the Bell Deck to reach Night Mail."},
+              8);
         return;
     }
     if (!first && room().id > 2)
         return;
     switch (room().id) {
     case 0:
-        teach(L"移动越过浮桥，长按跳跃可以跳得更远", 8);
+        teach(Text{L"移动越过浮桥，长按跳跃可以跳得更远", L"Cross the pier. Hold Jump to go farther."}, 8);
         break;
     case 1:
-        teach(L"敲铃能让水上的虚影变成路。靠近物件可以调查", 7);
+        teach(Text{L"敲铃能让水上的虚影变成路。靠近物件可以调查",
+                   L"Ring to reveal paths. Move closer to inspect objects."},
+              7);
         break;
     case 2:
-        teach(L"左右两条路都能走。打开地图查看下一步", 6);
+        teach(Text{L"左右两条路都能走。打开地图查看下一步",
+                   L"Both paths are open. Check your map for the next step."},
+              6);
         break;
     case 4:
-        teach(L"收集遗物，每四件增加一点体力", 4.4f);
+        teach(Text{L"收集遗物，每四件增加一点体力", L"Every four relics add one heart."}, 4.4f);
         break;
     case 5:
     case 15:
-        teach(L"靠近发光的铃桩敲铃。看到红线就离开原地", 7);
+        teach(Text{L"靠近发光的铃桩敲铃。看到红线就离开原地",
+                   L"Ring near the lit post. When a red line appears, move!"},
+              7);
         break;
     case 6:
     case 16:
-        teach(L"中央架子上有一件潜水装备。沿线电话可以传送", 6);
+        teach(Text{L"中央架子上有一件潜水装备。沿线电话可以传送",
+                   L"Gear on the middle shelf. Use a phone to travel."},
+              6);
         break;
     case 7:
-        teach(L"在空中冲刺，越过长长的断梁", 5);
+        teach(Text{L"在空中冲刺，越过长长的断梁", L"Dash in midair to clear the broken span."}, 5);
         break;
     case 13:
-        teach(L"当心蒸汽。管口发红时准备起跳", 4.5f);
+        teach(Text{L"当心蒸汽。管口发红时准备起跳", L"Watch for steam. Get ready to jump when a vent glows red."},
+              4.5f);
         break;
     case 17:
-        teach(L"腾空后再跳一次，登上烟囱", 5);
+        teach(Text{L"腾空后再跳一次，登上烟囱", L"Jump again in midair to climb the flue."}, 5);
         break;
     case 24:
-        teach(L"先用二段跳升高，再用冲刺赶路", 5);
+        teach(Text{L"先用二段跳升高，再用冲刺赶路", L"Double jump for height, then dash for distance."}, 5);
         break;
     case 36:
-        teach(L"分别前往东西两侧，放下配重", 5);
+        teach(Text{L"分别前往东西两侧，放下配重", L"Drop the weights east and west of the Bell Deck."}, 5);
         break;
     default:
         break;
@@ -490,19 +512,19 @@ uint32_t Game::pointer(int x, int y, bool click) {
             return Right;
         break;
     case Mode::Options:
-        if (inside(82, 54, 313, 160)) {
-            hover((y - 54) / 20);
+        if (inside(82, option::Top, 313, option::Count * option::Height)) {
+            hover((y - option::Top) / option::Height);
             if (!click)
                 return 0;
-            if (cursor == 7)
+            if (cursor == option::Return)
                 return Use;
-            if (cursor == 0 && x >= 249 && x < 360) {
+            if (cursor == option::Volume && x >= 249 && x < 360) {
                 data.opts.volume = clampi((x - 249) / 11 + 1, 1, 10);
                 mark();
                 sound(Sfx::Move);
                 return 0;
             }
-            if (cursor == 1 && x >= 304 && x < 360) {
+            if (cursor == option::Brightness && x >= 304 && x < 360) {
                 data.opts.brightness = clampi((x - 304) / 11, 0, 4);
                 mark();
                 sound(Sfx::Move);
@@ -746,8 +768,8 @@ void Game::menu(Input in) {
         break;
     case Mode::Options: {
         auto& o = data.opts;
-        progress(dy, 8);
-        if (cancel || (cursor == 7 && ok)) {
+        progress(dy, option::Count);
+        if (cancel || (cursor == option::Return && ok)) {
             setMode(previous, previous == Mode::Pause ? 5 : 4);
             break;
         }
@@ -755,13 +777,16 @@ void Game::menu(Input in) {
             dx = 1;
         if (dx) {
             switch (cursor) {
-            case 0:
+            case option::LanguageRow:
+                language = english() ? Language::Chinese : Language::English;
+                break;
+            case option::Volume:
                 o.volume = clampi(o.volume + dx, 0, 10);
                 break;
-            case 1:
+            case option::Brightness:
                 o.brightness = clampi(o.brightness + dx, 0, 4);
                 break;
-            case 2:
+            case option::Assist:
                 o.assist ^= 1;
                 if (previous == Mode::Pause) {
                     if (o.assist) {
@@ -771,20 +796,21 @@ void Game::menu(Input in) {
                         run().hp = std::min(run().hp, hpMax());
                 }
                 break;
-            case 3:
+            case option::Shake:
                 o.shake ^= 1;
                 break;
-            case 4:
+            case option::Clock:
                 o.clock ^= 1;
                 break;
-            case 5:
+            case option::FrameRate:
                 o.fps120 ^= 1;
                 break;
-            case 6:
+            case option::Fullscreen:
                 o.fullscreen ^= 1;
                 break;
             }
-            mark();
+            if (cursor != option::LanguageRow)
+                mark();
             sound(Sfx::Move);
         }
         break;
@@ -1176,7 +1202,7 @@ void Game::chime() {
         }
         homeCount = 1;
         homeTap = 2.8f;
-        message(L"等我……", 2.7f);
+        message(Text{L"等我……", L"Wait for me..."}, 2.7f);
     }
     for (auto& t : room().traps) {
         if (t.type == Danger::Listener && hunter.time <= 0) {
@@ -1189,9 +1215,9 @@ void Game::chime() {
             ring.echo = sequence;
             sound(Sfx::Chord, p.x, sequence + 1);
             burst(p.x, p.y - 7, Fx::Note, 16);
-            message(L"留下残影，踩上青色踏板", 1.6f);
+            message(Text{L"留下残影，踩上青色踏板", L"Leave your echo behind. Stand on blue."}, 1.6f);
         } else if (standing(pair->bx, pair->by))
-            message(L"残影必须留在金色踏板上");
+            message(Text{L"残影必须留在金色踏板上", L"Your echo must stay on the gold plate."});
     }
     auto k = currentKnot();
     if (!k)
@@ -1210,7 +1236,7 @@ void Game::chime() {
         for (auto& knot : room().knots)
             if (d2(p.x, p.y - 10, float(knot.x), float(knot.y)) < sq(range)) {
                 sound(Sfx::Wrong);
-                message(L"下一座铃桩正在发光", 1.2f);
+                message(Text{L"下一座铃桩正在发光", L"Look for the next glowing post."}, 1.2f);
                 break;
             }
     }
@@ -1231,7 +1257,7 @@ void Game::relays() {
     if (sequence == room().pairs.n)
         solve();
     else
-        message(L"回声吻合。下一对踏板已亮起", 1.6f);
+        message(Text{L"回声吻合。下一对踏板已亮起", L"Echo matched. The next pair is lit."}, 1.6f);
 }
 void Game::solve() {
     run().solved |= bit(room().id);
@@ -1248,9 +1274,11 @@ void Game::solve() {
         run().hp = hpMax();
         attack = Attack{};
     } else if (room().id == 43 || room().id == 45)
-        message(L"封蜡已打开，取回邮戳");
+        message(Text{L"封蜡已打开，取回邮戳", L"Seal broken. Collect the stamp."});
     else {
-        message(room().id == 35 || room().id == 37 ? L"锁链已松开，去扳动尽头的拉杆" : L"封锁解除");
+        message(room().id == 35 || room().id == 37
+                    ? Text{L"锁链已松开，去扳动尽头的拉杆", L"Chain released. Pull the lever at the far end."}
+                    : Text{L"封锁解除", L"Lock released"});
     }
 }
 void Game::interact(Target target) {
@@ -1287,7 +1315,10 @@ void Game::interact(Target target) {
         give(it.type == Object::Boot ? Boot : Lung);
         talk(foundStory(it.type, 0, 0));
         found = true;
-        teach(it.type == Object::Boot ? L"已获得冲刺。朝面向的方向快速移动" : L"已获得二段跳。在空中再次按跳跃",
+        teach(it.type == Object::Boot
+                  ? Text{L"已获得冲刺。朝面向的方向快速移动",
+                         L"Dash unlocked. Burst forward in the direction you face."}
+                  : Text{L"已获得二段跳。在空中再次按跳跃", L"Double jump unlocked. Jump again in midair."},
               6);
         break;
     case Object::Bell:
@@ -1304,7 +1335,7 @@ void Game::interact(Target target) {
         break;
     case Object::Lever:
         if (!cleared()) {
-            message(L"拉杆被锁住了，先敲响所有铃桩");
+            message(Text{L"拉杆被锁住了，先敲响所有铃桩", L"Lever locked. Ring at all the posts first."});
             sound(Sfx::Lock);
             break;
         }
@@ -1314,7 +1345,7 @@ void Game::interact(Target target) {
         break;
     case Object::Stamp:
         if (!cleared()) {
-            message(L"先完成两对踏板");
+            message(Text{L"先完成两对踏板", L"Complete both pairs of plates first."});
             sound(Sfx::Lock);
             break;
         }
@@ -1324,7 +1355,7 @@ void Game::interact(Target target) {
         break;
     case Object::Letter:
         if (!cleared()) {
-            message(L"先避开复写员，解开信封");
+            message(Text{L"先避开复写员，解开信封", L"Evade the Copyist to break the seal."});
             sound(Sfx::Lock);
             break;
         }
@@ -1353,7 +1384,8 @@ void Game::useDoor(int dir) {
     if (d.target < 0)
         return;
     if (!open(d)) {
-        message((d.need & Solved) && currentPair() ? L"先让残影和自己分别踩住两块踏板"
+        message((d.need & Solved) && currentPair() ? Text{L"先让残影和自己分别踩住两块踏板",
+                                                          L"Leave your echo on one plate and stand on the other."}
                                                    : requirement(d.need, run().flags));
         sound(Sfx::Lock);
         doorWait = 1.f;

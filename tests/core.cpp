@@ -42,7 +42,7 @@ void graph(uint32_t seed) {
     int items = 0, phones = 0, bosses = 0;
     for (int i = 0; i < RoomCount; i++) {
         auto& r = w[i];
-        CHECK(r.id == i && r.floors.n > 0 && *r.name);
+        CHECK(r.id == i && r.floors.n > 0 && *r.name.zh && *r.name.en);
         for (int j = 0; j < i; j++)
             CHECK(r.col != w[j].col || r.row != w[j].row);
         for (auto& pl : r.floors)
@@ -357,6 +357,59 @@ void controls() {
     CHECK(g.slot == 1 && g.run().seed == g.daily && g.availableSlots() == 2);
     CHECK(g.data.runs[0].ticks == old);
 }
+void languages() {
+    Game g;
+    g.init({}, 261226, 1);
+    CHECK(!g.english());
+    // The first row must be accessible from either menu, even mid-run.
+    tap(g, g.pointer(115, 189, true));
+    CHECK(g.mode == Mode::Options && g.cursor == option::LanguageRow);
+    tap(g, Right);
+    CHECK(g.english() && !g.availableSlots() && !g.dirty);
+    tap(g, Left);
+    CHECK(!g.english());
+    tap(g, Use);
+    CHECK(g.english());
+    tap(g, Up);
+    CHECK(g.cursor == option::Return);
+    tap(g, Use);
+    CHECK(g.mode == Mode::Title && g.cursor == 4);
+    tap(g, g.pointer(115, 137, true));
+    CHECK(g.mode == Mode::Talk && g.english());
+    CHECK(!std::wcscmp(g.tr(g.script.pages[0].who), L"Qiao He   /   Dive Log"));
+    dismiss(g);
+    g.enter(1, 46, Ground);
+    g.message({L"等我", L"Wait for me"});
+    const auto pos = g.p.x;
+    const auto oldTime = g.run().ticks;
+    const auto volumes = g.options().volume;
+    tap(g, Back);
+    CHECK(g.mode == Mode::Pause);
+    tap(g, g.pointer(205, 172, true));
+    CHECK(g.mode == Mode::Options && g.cursor == option::LanguageRow);
+    tap(g, g.pointer(340, 60, true));
+    CHECK(!g.english());
+    CHECK(!std::wcscmp(g.tr(g.room().name), L"检票口"));
+    CHECK(!std::wcscmp(g.tr(g.toast), L"等我"));
+    tap(g, Right);
+    CHECK(g.english());
+    CHECK(!std::wcscmp(g.tr(g.room().name), L"Ticket Gate"));
+    CHECK(!std::wcscmp(g.tr(g.toast), L"Wait for me"));
+    CHECK(g.options().volume == volumes && !g.run().assisted);
+    CHECK(g.pointer(257, 79, true) == 0 && g.cursor == option::Volume && g.options().volume == 1);
+    CHECK(g.pointer(321, 95, true) == 0 && g.cursor == option::Brightness && g.options().brightness == 1);
+    tap(g, g.pointer(300, 205, true));
+    CHECK(g.mode == Mode::Pause);
+    tap(g, Back);
+    CHECK(g.mode == Mode::Playing && g.p.x == pos && g.run().ticks == oldTime);
+    for (int i = 0; i < RoomCount; i++) {
+        CHECK(g.world[i].name.en[0] && g.world[i].name.zh[0]);
+        CHECK(objective(0, i).en[0] && objective(0, i).zh[0]);
+    }
+    for (auto gate : {Boot, Lung, Tools, West, East, Abyss, Bells, Stamps, Fuses, Solved, Defeated, Post})
+        CHECK(*requirement(gate, 0).zh && *requirement(gate, 0).en);
+}
+
 void audio() {
     Synth s;
     int16_t data[2048]{};
@@ -388,13 +441,14 @@ int main(int argc, char** argv) {
         graph(i * 7901);
     physical();
     controls();
+    languages();
     audio();
     for (unsigned seed : {0u, 1u, 261226u, 999999u, 347392u}) {
         complete(seed, false);
         complete(seed, true);
     }
-    std::printf(
-        "%d checks passed: 121 worlds, 10 progression routes, physics, menu, endings and stereo synthesis.\n",
-        checks);
+    std::printf("%d checks passed: 121 worlds, 10 progression routes, physics, menus, languages, endings and "
+                "stereo synthesis.\n",
+                checks);
     return 0;
 }

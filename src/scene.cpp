@@ -95,7 +95,7 @@ void wiretower(Canvas& c, int x, int y, int height, Ink shade, Ink rim) {
     c.dot(x, top - 22, rim);
     c.glow(x, top - 22, 7, rim, 68);
 }
-void shore(Canvas& c, const Room& r, Dice& d, const Palette& a) {
+void shore(Canvas& c, const Room& r, Dice& d, const Palette& a, bool english) {
     c.grad(0, 0, W, 191, 0x08132a, 0x326175);
     c.glow(296, 112, 161, 0x438393, 84);
     c.oval(292, 90, 38, 38, 0x699195);
@@ -147,7 +147,10 @@ void shore(Canvas& c, const Room& r, Dice& d, const Palette& a) {
         c.h(84, 34, 269, a.fern);
         c.rect(190, 42, 96, 26, Black);
         c.box(192, 44, 92, 22, a.rim);
-        c.text(238, 48, L"雾 汀 渡", 0xc9ad80, 14, Align::Center, 2);
+        if (english)
+            c.micro(238, 52, "WUTING PIER", 0xc9ad80, Align::Center, 2);
+        else
+            c.text(238, 48, L"雾 汀 渡", 0xc9ad80, 14, Align::Center, 2);
         c.chain(112, 51, 112, 85, 1, Black, a.rim);
         lamp(c, 112, 88, Gold);
         c.chain(329, 51, 329, 105, 1, Black, a.rim);
@@ -355,7 +358,7 @@ void kiln(Canvas& c, const Room& r, Dice& d, const Palette& a) {
     clouds(c, d, 121, 225, 0x782720, 53);
 }
 
-void deep(Canvas& c, const Room& r, Dice& d, const Palette& a) {
+void deep(Canvas& c, const Room& r, Dice& d, const Palette& a, bool english) {
     int m = r.motif;
     c.grad(0, 0, W, 211, 0x100e29, 0x574478);
     c.glow(276, 86, 116, 0x6c73cb, 117, 155);
@@ -419,7 +422,8 @@ void deep(Canvas& c, const Room& r, Dice& d, const Palette& a) {
     } else if (m == 5) {
         iron(c, 102, 70, 274, 85, 0x1b1936, 0x6e5272);
         c.rect(106, 74, 266, 77, 0x1e283c);
-        c.text(245, 90, L"九月十七日　　大雨", 0x8c8c91, 14, Align::Center, 2);
+        c.text(245, 90, english ? L"17 September    Heavy rain" : L"九月十七日　　大雨", 0x8c8c91, 14,
+               Align::Center, english ? 1 : 2);
         for (int j = 0; j < 8; j++) {
             int x = j * 63;
             c.rect(x, 173, 53, 7, 0x34263e);
@@ -434,8 +438,18 @@ void deep(Canvas& c, const Room& r, Dice& d, const Palette& a) {
             c.h(x - 17, y + 5, 36, Black);
             c.rect(x - 13, y + 9, 29, 51, 0x29162b);
             c.box(x - 11, y + 11, 25, 47, a.fern);
-            c.text(x + 1, y + 17, x == 43 ? L"学" : x == 169 ? L"月" : L"末", 0xdf6b8b, 16, Align::Center);
-            c.text(x + 1, y + 37, x == 43 ? L"校" : x == 169 ? L"台" : L"班", 0xdf6b8b, 16, Align::Center);
+            if (english) {
+                const char* sign = x == 43 ? "SCHOOL" : x == 169 ? "RAIL" : "LAST";
+                int top = y + (x == 43 ? 15 : 22);
+                while (*sign) {
+                    char letter[]{*sign++, 0};
+                    c.micro(x + 1, top, letter, 0xdf6b8b, Align::Center);
+                    top += 7;
+                }
+            } else {
+                c.text(x + 1, y + 17, x == 43 ? L"学" : x == 169 ? L"月" : L"末", 0xdf6b8b, 16, Align::Center);
+                c.text(x + 1, y + 37, x == 43 ? L"校" : x == 169 ? L"台" : L"班", 0xdf6b8b, 16, Align::Center);
+            }
             c.glow(x, y + 34, 36, 0xe63c67, 93);
         }
     }
@@ -494,7 +508,7 @@ void tower(Canvas& c, const Room& r, Dice& d, const Palette& a) {
     for (int i = 0; i < 6; i++)
         beam(c, 85 + i * 48, 0, 42, 221, 15, 0xf1c795, 25);
 }
-void postOffice(Canvas& c, const Room& r, Dice& d, const Palette& a) {
+void postOffice(Canvas& c, const Room& r, Dice& d, const Palette& a, bool english) {
     int m = r.motif;
     Ink glow = m == 3 ? 0xbf3537 : m == 5 ? 0x2490ba : 0xd99150;
     c.grad(0, 0, W, H, 0x0b101c, 0x575153);
@@ -540,7 +554,7 @@ void postOffice(Canvas& c, const Room& r, Dice& d, const Palette& a) {
     if (m == 1) {
         c.rect(162, 50, 156, 30, Black);
         c.box(164, 52, 152, 26, 0x8a745d);
-        c.text(240, 58, L"雾 汀 邮 政", 0xe2c791, 14, Align::Center, 2);
+        c.text(240, 58, english ? L"WUTING POST" : L"雾 汀 邮 政", 0xe2c791, 14, Align::Center, 2);
         c.glow(240, 68, 90, glow, 60, 32);
     }
     if (m == 3 || m == 5)
@@ -564,10 +578,10 @@ void Renderer::staticRoom(Canvas& c, const Room& r) {
     c.grad(0, 0, W, H, a.air, a.haze);
     switch (r.zone) {
     case Zone::Mail:
-        postOffice(c, r, d, a);
+        postOffice(c, r, d, a, backLanguage == Language::English);
         break;
     case Zone::Shore:
-        shore(c, r, d, a);
+        shore(c, r, d, a, backLanguage == Language::English);
         break;
     case Zone::Reed:
         reeds(c, r, d, a);
@@ -576,7 +590,7 @@ void Renderer::staticRoom(Canvas& c, const Room& r) {
         kiln(c, r, d, a);
         break;
     case Zone::Deep:
-        deep(c, r, d, a);
+        deep(c, r, d, a, backLanguage == Language::English);
         break;
     case Zone::Tower:
     case Zone::Sky:
@@ -700,10 +714,16 @@ void Renderer::staticEnding(Canvas& c, int id) {
         c.rect(90, 33, 297, 116, 0xc9a578);
         for (int i = 0; i < 4; i++)
             c.h(115, 49 + i * 7, d.range(94, 154), 0x86634d);
-        c.text(244, 80, L"寄给我女儿　乔禾", 0x502c29, 18, Align::Center, 2);
+        if (backLanguage == Language::English)
+            c.text(215, 80, L"To my daughter, Qiao He", 0x502c29, 16, Align::Center, 1);
+        else
+            c.text(244, 80, L"寄给我女儿　乔禾", 0x502c29, 18, Align::Center, 2);
         c.ring(335, 69, 20, 20, 0x9e4936);
         c.ring(335, 69, 17, 17, 0x9e4936);
-        c.text(335, 63, L"雾汀", 0x9e4936, 12, Align::Center);
+        if (backLanguage == Language::English)
+            c.micro(335, 66, "WT", 0x9e4936, Align::Center, 2);
+        else
+            c.text(335, 63, L"雾汀", 0x9e4936, 12, Align::Center);
         c.line(151, 121, 170, 105, 0x5d382a);
         c.line(170, 105, 191, 121, 0x5d382a);
         c.box(156, 121, 29, 18, 0x5d382a);
@@ -784,7 +804,8 @@ void Renderer::water(int y, float time, Ink color, Ink foam, float ripple) {
 }
 void Renderer::background(const Game& g) {
     int key = g.mode == Mode::Ending ? 101 + g.ending : g.isPlayView() ? g.room().id : 100;
-    if (key != backKey || backSeed != g.world.seed) {
+    if (key != backKey || backSeed != g.world.seed || backLanguage != g.language) {
+        backLanguage = g.language;
         backKey = key;
         backSeed = g.world.seed;
         if (key == 100)
@@ -872,7 +893,7 @@ void Renderer::title(const Game& g, bool plain) {
     for (int j = 0; j < 12; j++)
         c.wash(0, 238 + 3 * j, W, 3, 0x040814, 9 + j * 14);
     if (!plain)
-        titleLogo();
+        titleLogo(g);
 }
 void Renderer::ending(const Game& g) {
     auto& c = image;

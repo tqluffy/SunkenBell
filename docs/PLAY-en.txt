@@ -1,0 +1,83 @@
+SUNKEN BELL
+Windows x64  /  v0.1.1
+
+Wuting sank seventeen years ago. At 3:17 one morning a call reaches
+Qiao He. She recognises the number. It belongs to her childhood home.
+
+GETTING STARTED
+Run SunkenBell.exe. No installation, download or internet connection
+is needed. Choose New Story and press Enter to dive. At the Switchboard
+you can head west to the garden or east to the works.
+
+The game includes drowning, unsettling faces, sudden sounds and brief
+flashes. Turn off Screen Shake to disable impact flashes as well.
+
+LANGUAGE
+Open Settings on the title screen or the pause menu. Language / 语言
+is the first row. Use Left or Right, press Enter, or click the row.
+The change is immediate and does not reset your room or progress.
+
+On first launch, a Chinese Windows display language selects Simplified
+Chinese. All other Windows display languages select English. The game
+then remembers your choice. English does not need a Chinese font pack.
+Chinese text uses the system's Simplified Chinese fonts.
+
+KEYBOARD AND MOUSE
+  A / D or arrows      Move
+  Space / Z            Jump. Hold to jump higher and farther.
+  Down + Jump          Drop through a thin platform.
+  J / X                Ring the handbell.
+  Shift / K            Dash once you have the Tide Boots.
+  E / Enter            Inspect, use a phone or ride a lift.
+  M                    Map. Arrows browse rooms. E centres on you.
+  Tab                  Dive Log. Left and Right switch tabs.
+  Esc                  Pause, go back or skip a conversation.
+  Hold R               Retry from the room entrance with full health.
+  F11 / Alt + Enter    Toggle fullscreen.
+  Left click           Select a menu item, interact or ring.
+  Right click          Go back in menus or ring during play.
+
+XINPUT CONTROLLER
+Use the left stick or D-pad to move, A to jump or confirm, B to interact
+or go back, X to ring and Y or RT to dash. View opens the map. RB opens
+the log. Menu pauses the game. Hold LB to retry the room.
+
+DIVE NOTES
+  * Faint dots mark hidden paths. Ring to make them solid. The blue bar
+    shows how long they will last. Ring again to keep them visible.
+  * Stand near a glowing bell post and ring. Follow the light to the next.
+    If a red line points at you, move away from where you rang.
+  * The Tide Boots let you dash in midair. The Air Bladder lets you jump
+    again in midair. Both abilities recharge when you land.
+  * Every four relics add a heart. The log offers clues to missing ones.
+  * Enter a room with a phone to heal and unlock a travel destination.
+  * Dive Assist increases health, range and warning time. It still lets
+    you unlock endings. Assisted runs do not set best times.
+  * Continue the same save after an ending to explore further. Pick
+    Night Mail at any phone to visit the Dead Letter Office.
+  * Undertow has a separate save slot. Reuse the same six-digit seed
+    to repeat a layout, hazards and bell sequences. In Archives, select
+    Undertow and press Shift or Y to load your best seed.
+
+SAVES AND LAUNCH OPTIONS
+The game remembers room entrances, solved puzzles, items and endings.
+Story and Undertow each have a save slot. A new run asks before replacing
+the current one. To back up your game, exit and copy the entire folder.
+
+Default folder     %LOCALAPPDATA%\SunkenBell\
+Current progress   profile.sav
+Backup progress    profile.bak
+Language           language.txt (en or zh, independent of progress)
+
+Run SunkenBell.exe --portable to store everything in a writable save
+folder beside the executable. Keep using --portable for that folder.
+Use --windowed to start in a window, --mute to skip audio this time,
+or --help to list launch options.
+
+ABOUT
+风风风风风子
+support@zhtianqi.cn
+https://zhtianqi.cn
+
+On the About screen, click an address or highlight it and press Enter to
+copy it. The game does not open websites or send messages.

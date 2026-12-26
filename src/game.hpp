@@ -157,8 +157,12 @@ struct Game {
     float uiTime = 0, modeTime = 0, playTime = 0, roomTime = 0, freeze = 0;
     float shake = 0, flash = 0, travel = 0, banner = 0, hintTime = 0, toastTime = 0;
     float retryTime = 0, saveLight = 0, homeTap = 0, doorWait = 0;
-    const wchar_t* hint = L"";
-    const wchar_t* toast = L"";
+    Language language = Language::Chinese;
+    bool languageSaveFailed = false;
+    Text hint, toast;
+    bool english() const { return language == Language::English; }
+    const wchar_t* tr(Text text) const { return text.in(language); }
+    const wchar_t* tr(const wchar_t* zh, const wchar_t* en) const { return english() ? en : zh; }
     Player p{};
     Pulse ring{};
     Hunter hunter{};
@@ -183,7 +187,7 @@ struct Game {
     int phone(int index) const;
     int phoneCount() const { return bits(run().phones); }
     int availableSlots() const { return int(data.runs[0].active + data.runs[1].active); }
-    const wchar_t* task() const;
+    Text task() const;
 
     bool isPlayView() const;
     Target nearTarget() const;
@@ -207,11 +211,11 @@ struct Game {
         dirty = true;
         saveLight = 1.2f;
     }
-    void message(const wchar_t* text, float duration = 2.f) {
+    void message(Text text, float duration = 2.f) {
         toast = text;
         toastTime = duration;
     }
-    void teach(const wchar_t* text, float duration = 5.f) {
+    void teach(Text text, float duration = 5.f) {
         hint = text;
         hintTime = duration;
     }

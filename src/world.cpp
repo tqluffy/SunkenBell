@@ -4,9 +4,16 @@
 namespace tide {
 const int Phones[TelCount] = {2, 6, 10, 16, 20, 28, 33, 36, 41};
 const int Relics[MemoryCount] = {1, 4, 11, 23, 14, 21, 25, 27, 26, 30, 31, 34};
-const wchar_t* const ZoneNames[] = {L"雾汀渡口", L"倒生温室", L"余烬机房", L"无声街市",
-                                    L"逆潮钟楼", L"潮上",     L"死信邮局"};
-const wchar_t* const BossNames[] = {L"", L"缝嘴花母", L"喘息炉心", L"白灯游列", L"万口之钟", L"复写员"};
+const Text ZoneNames[] = {Text{L"雾汀渡口", L"Wuting Pier"},       Text{L"倒生温室", L"Inverted Garden"},
+                          Text{L"余烬机房", L"Ember Works"},       Text{L"无声街市", L"Silent Market"},
+                          Text{L"逆潮钟楼", L"Tide Tower"},        Text{L"潮上", L"Above the Tide"},
+                          Text{L"死信邮局", L"Dead Letter Office"}};
+const Text BossNames[] = {Text{},
+                          Text{L"缝嘴花母", L"Stitchmouth"},
+                          Text{L"喘息炉心", L"Furnace Heart"},
+                          Text{L"白灯游列", L"Pale Express"},
+                          Text{L"万口之钟", L"Bell of Mouths"},
+                          Text{L"复写员", L"The Copyist"}};
 
 Location position(const Platform& p, float t) {
     float s = p.travel ? (.5f - .5f * std::cos(t * Tau / p.period)) * p.travel : 0;
@@ -19,7 +26,7 @@ namespace {
 struct Builder {
     World& world;
     Room* r = nullptr;
-    void room(int n, int x, int y, Zone z, int motif, const wchar_t* name) {
+    void room(int n, int x, int y, Zone z, int motif, Text name) {
         r = &world.rooms[n];
         *r = Room{};
         r->id = n;
@@ -68,21 +75,21 @@ struct Builder {
         using Z = Zone;
         using O = Object;
         using D = Danger;
-        room(0, -1, 1, Z::Shore, 0, L"失事浮桥");
+        room(0, -1, 1, Z::Shore, 0, Text{L"失事浮桥", L"Broken Pier"});
         land(0, 164);
         land(202, 312, 202);
         land(354, W);
         bar(115, 174, 52);
         bar(184, 140, 66);
         item(O::Note, 220, 140, 0);
-        room(1, 0, 1, Z::Shore, 1, L"检票口");
+        room(1, 0, 1, Z::Shore, 1, Text{L"检票口", L"Ticket Gate"});
         ends(108, 354);
         veil(140, 198, 68);
         veil(244, 181, 78);
         bar(357, 142, 65);
         paper(0, 390, 142);
         item(O::Note, 64, Ground, 1);
-        room(2, 0, 0, Z::Shore, 2, L"中央总机");
+        room(2, 0, 0, Z::Shore, 2, Text{L"中央总机", L"Switchboard"});
         land(0, W);
         bar(106, 177, 70);
         bar(199, 140, 82);
@@ -90,14 +97,14 @@ struct Builder {
         phone(157);
         item(O::Note, 329, Ground, 2);
 
-        room(3, -1, 0, Z::Reed, 0, L"绿雨廊桥");
+        room(3, -1, 0, Z::Reed, 0, Text{L"绿雨廊桥", L"Rain Walk"});
         ends(105, 362);
         land(165, 299, 201);
         bar(288, 163, 67);
         bar(192, 126, 66);
         spike(211, 34, 201);
         item(O::Note, 394, Ground, 3);
-        room(4, -2, 0, Z::Reed, 1, L"育苗室");
+        room(4, -2, 0, Z::Reed, 1, Text{L"育苗室", L"Nursery"});
         ends(74, 410);
         land(138, 217, 199);
         land(276, 349, 204);
@@ -106,7 +113,7 @@ struct Builder {
         veil(246, 101, 64);
         paper(1, 278, 101);
         moth(242, 163, 103);
-        room(5, -3, 0, Z::Reed, 2, L"双生蕨");
+        room(5, -3, 0, Z::Reed, 2, Text{L"双生蕨", L"Twin Ferns"});
         ends(103, 372);
         land(199, 281, 207);
         veil(119, 175, 57);
@@ -116,21 +123,21 @@ struct Builder {
         order({0, 1});
         listen(232, 62);
         item(O::Note, 415, Ground, 4);
-        room(6, -4, 0, Z::Reed, 3, L"修枝人小屋");
+        room(6, -4, 0, Z::Reed, 3, Text{L"修枝人小屋", L"Pruner's Hut"});
         land(0, W);
         bar(107, 178, 61);
         bar(193, 143, 92);
         bar(315, 178, 54);
         item(O::Boot, 239, 143);
         phone(386);
-        room(7, -5, 0, Z::Reed, 4, L"断梁");
+        room(7, -5, 0, Z::Reed, 4, Text{L"断梁", L"Broken Span"});
         ends(149, 274);
         bar(63, 175, 73);
         bar(134, 136, 66);
         veil(249, 125, 58);
         moth(207, 187, 33);
         item(O::Note, 330, Ground, 5);
-        room(8, -5, -1, Z::Reed, 5, L"捕虫笼");
+        room(8, -5, -1, Z::Reed, 5, Text{L"捕虫笼", L"Flytrap"});
         ends(122, 379);
         land(183, 269, 195);
         bar(98, 153, 60);
@@ -139,7 +146,7 @@ struct Builder {
         knot(122, 135);
         order({0});
         spike(404, 26);
-        room(9, -4, -1, Z::Reed, 6, L"母株");
+        room(9, -4, -1, Z::Reed, 6, Text{L"母株", L"Mother Plant"});
         land(0, W);
         bar(57, 174, 77);
         bar(208, 137, 67);
@@ -148,7 +155,7 @@ struct Builder {
         knot(241, 117);
         knot(386, 154);
         order({0, 2, 1, 0}, 1);
-        room(10, -3, -1, Z::Reed, 7, L"藤下病房");
+        room(10, -3, -1, Z::Reed, 7, Text{L"藤下病房", L"Vine Ward"});
         land(0, W);
         bar(116, 179, 77);
         bar(202, 146, 76);
@@ -156,7 +163,7 @@ struct Builder {
         item(O::Bell, 240, 146, West);
         phone(408);
         item(O::Note, 61, Ground, 6);
-        room(11, -2, -1, Z::Reed, 8, L"垂生水塔");
+        room(11, -2, -1, Z::Reed, 8, Text{L"垂生水塔", L"Water Tower"});
         ends(89, 385);
         lift(128, 211, 56, -93, 3.8f);
         land(223, 280, 177);
@@ -164,7 +171,7 @@ struct Builder {
         veil(204, 90, 63);
         paper(2, 237, 90);
         listen(341, 75);
-        room(12, -1, -1, Z::Reed, 9, L"排水间");
+        room(12, -1, -1, Z::Reed, 9, Text{L"排水间", L"Drain House"});
         land(0, 163);
         land(202, 285, 190);
         land(339, W);
@@ -173,14 +180,14 @@ struct Builder {
         spike(85, 34);
         moth(310, 168, 39);
 
-        room(13, 1, 0, Z::Kiln, 0, L"煤灰甬道");
+        room(13, 1, 0, Z::Kiln, 0, Text{L"煤灰甬道", L"Ash Tunnel"});
         land(0, 206);
         land(254, W);
         mist(137, Ground, 22, .4f);
         bar(189, 174, 81);
         bar(284, 133, 72);
         item(O::Note, 64, Ground, 7);
-        room(14, 2, 0, Z::Kiln, 1, L"汽阀阵列");
+        room(14, 2, 0, Z::Kiln, 1, Text{L"汽阀阵列", L"Steam Valves"});
         ends(106, 380);
         land(162, 311, 203);
         mist(190, 203, 25);
@@ -189,7 +196,7 @@ struct Builder {
         veil(180, 119, 62);
         bar(265, 93, 69);
         paper(4, 300, 93);
-        room(15, 3, 0, Z::Kiln, 2, L"换向井");
+        room(15, 3, 0, Z::Kiln, 2, Text{L"换向井", L"Relay Shaft"});
         ends(97, 367);
         lift(131, 209, 66, -83, 3.5f);
         land(232, 297, 190);
@@ -199,21 +206,21 @@ struct Builder {
         knot(316, 121);
         order({0, 1});
         listen(254, 56);
-        room(16, 4, 0, Z::Kiln, 3, L"潜具库");
+        room(16, 4, 0, Z::Kiln, 3, Text{L"潜具库", L"Gear Locker"});
         land(0, W);
         bar(103, 176, 67);
         bar(187, 141, 106);
         bar(305, 176, 66);
         item(O::Lung, 238, 141);
         phone(87);
-        room(17, 5, 0, Z::Kiln, 4, L"倒挂烟囱");
+        room(17, 5, 0, Z::Kiln, 4, Text{L"倒挂烟囱", L"Inverted Flue"});
         land(0, 183);
         land(240, W);
         bar(160, 134, 70);
         bar(275, 91, 93);
         mist(300, Ground, 31);
         item(O::Note, 73, Ground, 8);
-        room(18, 5, -1, Z::Kiln, 5, L"断齿轮");
+        room(18, 5, -1, Z::Kiln, 5, Text{L"断齿轮", L"Broken Gear"});
         ends(83, 366);
         land(147, 212, 165);
         bar(291, 137, 58);
@@ -221,7 +228,7 @@ struct Builder {
         jaw(178, 165, 1.2f);
         knot(226, 64);
         order({0});
-        room(19, 4, -1, Z::Kiln, 6, L"红室");
+        room(19, 4, -1, Z::Kiln, 6, Text{L"红室", L"Red Room"});
         land(0, W);
         bar(57, 160, 74);
         bar(199, 124, 82);
@@ -230,7 +237,7 @@ struct Builder {
         knot(240, 104);
         knot(385, 140);
         order({2, 0, 1, 2, 1}, 2);
-        room(20, 3, -1, Z::Kiln, 7, L"旧广播室");
+        room(20, 3, -1, Z::Kiln, 7, Text{L"旧广播室", L"Radio Room"});
         land(0, W);
         bar(132, 176, 58);
         bar(201, 141, 78);
@@ -238,7 +245,7 @@ struct Builder {
         item(O::Bell, 240, 141, East);
         phone(61);
         item(O::Note, 414, Ground, 9);
-        room(21, 2, -1, Z::Kiln, 8, L"铸字车间");
+        room(21, 2, -1, Z::Kiln, 8, Text{L"铸字车间", L"Type Foundry"});
         ends(115, 366);
         land(208, 268, 185);
         drift(131, 145, 51, 134);
@@ -246,7 +253,7 @@ struct Builder {
         paper(5, 390, 86);
         moth(240, 157, 56, .65f);
         mist(70, Ground);
-        room(22, 1, -1, Z::Kiln, 9, L"冷却池");
+        room(22, 1, -1, Z::Kiln, 9, Text{L"冷却池", L"Cooling Pool"});
         ends(114, 365);
         bar(172, 171, 59);
         bar(283, 132, 60);
@@ -254,7 +261,7 @@ struct Builder {
         jaw(316, 132);
         item(O::Note, 68, Ground, 10);
 
-        room(23, -4, 1, Z::Reed, 10, L"标本暗房");
+        room(23, -4, 1, Z::Reed, 10, Text{L"标本暗房", L"Specimen Lab"});
         ends(135, 371);
         veil(241, 196, 38);
         bar(349, 117, 82);
@@ -262,7 +269,7 @@ struct Builder {
         moth(298, 145, 57);
         listen(112, 75);
         paper(3, 227, 69);
-        room(24, 1, 1, Z::Deep, 0, L"下潜竖井");
+        room(24, 1, 1, Z::Deep, 0, Text{L"下潜竖井", L"Dive Shaft"});
         ends(94, 385);
         drift(139, 202, 60, 129, 4.f);
         bar(243, 131, 67);
@@ -272,7 +279,7 @@ struct Builder {
         order({0, 1});
         listen(389, 68);
         item(O::Note, 48, Ground, 11);
-        room(25, 4, 1, Z::Kiln, 10, L"熔盐槽");
+        room(25, 4, 1, Z::Kiln, 10, Text{L"熔盐槽", L"Salt Baths"});
         ends(90, 390);
         bar(209, 181, 55);
         veil(338, 111, 49);
@@ -280,7 +287,7 @@ struct Builder {
         mist(414, Ground, 19, .8f);
         paper(6, 205, 68);
         jaw(238, 181);
-        room(26, 3, 2, Z::Deep, 1, L"戏台背面");
+        room(26, 3, 2, Z::Deep, 1, Text{L"戏台背面", L"Backstage"});
         land(0, 123);
         land(175, 264, 189);
         land(345, W);
@@ -290,7 +297,7 @@ struct Builder {
         paper(8, 237, 70);
         moth(260, 131, 117);
         listen(144, 64);
-        room(27, 2, 2, Z::Deep, 2, L"空座戏院");
+        room(27, 2, 2, Z::Deep, 2, Text{L"空座戏院", L"Empty Theatre"});
         ends(104, 378);
         land(187, 274, 163);
         bar(319, 96, 58);
@@ -298,14 +305,14 @@ struct Builder {
         paper(7, 184, 72);
         trap(D::Ray, 147, 166, 207, 1.1f);
         jaw(229, 163);
-        room(28, 1, 2, Z::Deep, 3, L"钟表铺");
+        room(28, 1, 2, Z::Deep, 3, Text{L"钟表铺", L"Clock Shop"});
         land(0, W);
         bar(87, 176, 74);
         bar(184, 136, 98);
         bar(319, 175, 67);
         phone(130);
         item(O::Note, 233, 136, 12);
-        room(29, 0, 2, Z::Deep, 4, L"放学路");
+        room(29, 0, 2, Z::Deep, 4, Text{L"放学路", L"Way Home"});
         ends(92, 402);
         bar(187, 154, 56);
         veil(335, 107, 50);
@@ -315,7 +322,7 @@ struct Builder {
         order({1, 0});
         listen(258, 68);
         moth(284, 153, 49);
-        room(30, -1, 2, Z::Deep, 5, L"无声教室");
+        room(30, -1, 2, Z::Deep, 5, Text{L"无声教室", L"Quiet Class"});
         land(0, 103);
         land(164, 316, 201);
         land(372, W);
@@ -325,7 +332,7 @@ struct Builder {
         paper(9, 240, 70);
         trap(D::Ray, 129, 166, 225);
         spike(215, 35, 201);
-        room(31, -2, 2, Z::Deep, 6, L"白线以外");
+        room(31, -2, 2, Z::Deep, 6, Text{L"白线以外", L"Past the Line"});
         ends(129, 366);
         bar(224, 172, 49);
         veil(95, 99, 72);
@@ -335,7 +342,7 @@ struct Builder {
         order({1, 0});
         paper(10, 304, 70);
         listen(340, 71);
-        room(32, -2, 3, Z::Deep, 7, L"终点站");
+        room(32, -2, 3, Z::Deep, 7, Text{L"终点站", L"Terminus"});
         land(0, W);
         bar(61, 156, 58);
         bar(195, 107, 82);
@@ -344,14 +351,14 @@ struct Builder {
         knot(236, 87);
         knot(385, 136);
         order({0, 2, 1, 0, 2}, 3);
-        room(33, -1, 3, Z::Deep, 8, L"失物招领");
+        room(33, -1, 3, Z::Deep, 8, Text{L"失物招领", L"Lost and Found"});
         land(0, W);
         bar(198, 145, 84);
         phone(126);
         item(O::Bell, 239, 145, Abyss);
         item(O::Note, 410, Ground, 13);
 
-        room(34, 0, -1, Z::Tower, 0, L"逆潮大厅");
+        room(34, 0, -1, Z::Tower, 0, Text{L"逆潮大厅", L"Tide Hall"});
         ends(114, 369);
         land(198, 274, 178);
         bar(87, 110, 67);
@@ -359,7 +366,7 @@ struct Builder {
         veil(207, 62, 68);
         paper(11, 240, 62);
         moth(243, 137, 104);
-        room(35, -1, -2, Z::Tower, 1, L"低音配重");
+        room(35, -1, -2, Z::Tower, 1, Text{L"低音配重", L"Bass Weight"});
         ends(121, 377);
         bar(224, 171, 42);
         lift(329, 157, 52, -74, 3.2f);
@@ -372,14 +379,14 @@ struct Builder {
         listen(183, 61);
         jaw(244, 171, .2f);
         item(O::Lever, 60, Ground, FuseL);
-        room(36, 0, -2, Z::Tower, 2, L"司铃台");
+        room(36, 0, -2, Z::Tower, 2, Text{L"司铃台", L"Bell Deck"});
         land(0, W);
         bar(113, 159, 64);
         bar(196, 106, 88);
         bar(306, 159, 64);
         phone(70);
         item(O::Note, 402, Ground, 14);
-        room(37, 1, -2, Z::Tower, 3, L"高音配重");
+        room(37, 1, -2, Z::Tower, 3, Text{L"高音配重", L"Treble Weight"});
         ends(103, 381);
         bar(193, 159, 66);
         bar(329, 101, 56);
@@ -391,7 +398,7 @@ struct Builder {
         trap(D::Ray, 124, 192, 242, 1.5f);
         moth(248, 101, 69);
         item(O::Lever, 419, Ground, FuseR);
-        room(38, 0, -3, Z::Tower, 4, L"钟腹");
+        room(38, 0, -3, Z::Tower, 4, Text{L"钟腹", L"Inside the Bell"});
         land(0, W);
         bar(65, 153, 65);
         bar(201, 106, 77);
@@ -400,7 +407,7 @@ struct Builder {
         knot(240, 86);
         knot(383, 133);
         order({1, 0, 2, 1, 2, 0, 1}, 4);
-        room(39, 0, -4, Z::Sky, 0, L"潮汐天线");
+        room(39, 0, -4, Z::Sky, 0, Text{L"潮汐天线", L"Antenna"});
         land(0, W);
         bar(132, 173, 56);
         bar(203, 135, 74);
@@ -412,21 +419,21 @@ struct Builder {
         // The post office opens on the same save after a first ending.
         // Brass pressure plates are paired. The first needs a ringing echo,
         // the second needs a living diver. Another chime moves the echo.
-        room(40, -5, 2, Z::Mail, 0, L"退信窗口");
+        room(40, -5, 2, Z::Mail, 0, Text{L"退信窗口", L"Returns"});
         ends(118, 365);
         land(204, 276, 182);
         bar(318, 143, 66);
         veil(98, 101, 69);
         pair(350, 143, 135, 101);
         item(O::Note, 412, Ground, 15);
-        room(41, -4, 2, Z::Mail, 1, L"夜间投递");
+        room(41, -4, 2, Z::Mail, 1, Text{L"夜间投递", L"Night Mail"});
         land(0, W);
         bar(112, 172, 73);
         bar(202, 131, 74);
         bar(290, 172, 75);
         phone(241);
         item(O::Note, 95, Ground, 16);
-        room(42, -3, 2, Z::Mail, 2, L"称重间");
+        room(42, -3, 2, Z::Mail, 2, Text{L"称重间", L"Weigh Room"});
         ends(94, 381);
         bar(128, 169, 58);
         veil(278, 137, 51);
@@ -435,7 +442,7 @@ struct Builder {
         pair(156, 169, 384, 84);
         listen(73, 58);
         item(O::Note, 53, Ground, 15);
-        room(43, -5, 3, Z::Mail, 3, L"红墨档案");
+        room(43, -5, 3, Z::Mail, 3, Text{L"红墨档案", L"Red Archive"});
         ends(121, 373);
         bar(174, 143, 65);
         bar(299, 184, 53);
@@ -445,7 +452,7 @@ struct Builder {
         pair(324, 184, 93, 94);
         trap(D::Ray, 130, 173, 169, 1.1f);
         item(O::Stamp, 407, Ground, RedStamp);
-        room(44, -4, 3, Z::Mail, 4, L"无人签收");
+        room(44, -4, 3, Z::Mail, 4, Text{L"无人签收", L"Unclaimed"});
         land(0, W);
         bar(55, 149, 65);
         bar(205, 106, 70);
@@ -457,7 +464,7 @@ struct Builder {
         pair(394, 149, 85, 149);
         r->boss = 5;
         item(O::Letter, 240, Ground);
-        room(45, -3, 3, Z::Mail, 5, L"蓝墨档案");
+        room(45, -3, 3, Z::Mail, 5, Text{L"蓝墨档案", L"Blue Archive"});
         ends(110, 362);
         land(185, 274, 183);
         bar(84, 129, 60);

@@ -13,6 +13,7 @@
 void nativeFiles();
 void windowSmoke(const std::filesystem::path& exe);
 void audioSmoke();
+void upgradeSmoke(const std::filesystem::path& prior, const std::filesystem::path& current);
 using namespace tide;
 namespace fs = std::filesystem;
 namespace {
@@ -127,6 +128,8 @@ void gallery(Renderer& r, Game& g, const fs::path& root, int zoom) {
     g.start(0, 0);
     g.travel = 0;
     save(L"opening.png");
+    g.pageAt = 1;
+    save(L"opening-2.png");
     for (int id = 0; id < RoomCount; id++) {
         pose(g, id);
         wchar_t file[64];
@@ -138,13 +141,26 @@ void gallery(Renderer& r, Game& g, const fs::path& root, int zoom) {
     save(L"map.png");
     g.setMode(Mode::Journal);
     save(L"journal.png");
+    g.tab = 1;
+    save(L"journal-story.png");
+    g.tab = 0;
     g.setMode(Mode::Pause);
     save(L"pause.png");
     g.previous = Mode::Pause;
-    g.setMode(Mode::Options, 2);
+    g.setMode(Mode::Options, option::LanguageRow);
     save(L"options.png");
+    g.cursor = option::Assist;
+    save(L"assist.png");
     g.setMode(Mode::Manual);
     save(L"manual.png");
+    g.cursor = 1;
+    save(L"manual2.png");
+    g.cursor = 2;
+    save(L"manual3.png");
+    g.cursor = 0;
+    g.pad = true;
+    save(L"manual-pad.png");
+    g.pad = false;
     g.setMode(Mode::Phone);
     save(L"phone.png");
     g.setMode(Mode::Seed);
@@ -159,6 +175,11 @@ void gallery(Renderer& r, Game& g, const fs::path& root, int zoom) {
     }
     g.setMode(Mode::Archive);
     save(L"archive.png");
+    g.tab = 1;
+    g.data.bestSeeds[0] = 261226;
+    g.data.records[1][0] = 456700;
+    save(L"archive-remix.png");
+    g.tab = 0;
     g.setMode(Mode::Credits);
     save(L"credits.png");
     g.setMode(Mode::Title);
@@ -167,20 +188,55 @@ void gallery(Renderer& r, Game& g, const fs::path& root, int zoom) {
     std::wcout << L"Rendered world and menus at " << W * zoom << L"x" << H * zoom << L" to " << root << L"\n";
 }
 void layout(Renderer& r, Game& g) {
-    int widest = 0, total = 0;
+    int widest = 0, total = 0, size13 = 0, size12 = 0;
+    auto checkLabel = [&](Text pair) {
+        auto value = g.tr(pair);
+        if ((*pair.zh && !*pair.en) || (!*pair.zh && *pair.en))
+            throw std::runtime_error("Unpaired localised string");
+        if (g.english())
+            for (auto c = value; *c; ++c)
+                if (*c > 127)
+                    throw std::runtime_error("Unexpected non-Latin text in English");
+        return value;
+    };
     auto check = [&](const Script& script) {
         for (int j = 0; j < script.count; j++) {
             auto& line = script.pages[j];
+            checkLabel(line.who);
             for (auto text : {line.a, line.b}) {
-                int width = measure(text, 14);
+                auto str = checkLabel(text);
+                int width = measure(str, 14);
+                if (width > 400) {
+                    width = measure(str, 13);
+                    ++size13;
+                }
+                if (width > 400) {
+                    width = measure(str, 12);
+                    ++size12;
+                }
                 widest = std::max(widest, width);
-                if (width > 403)
+                if (width > 400) {
+                    std::wcerr << str << L" (" << width << L")\n";
                     throw std::runtime_error("Dialogue does not fit its panel");
+                }
                 ++total;
             }
         }
     };
     check(newGameStory());
+    for (int i = 0; i < 5; ++i)
+        check(recalledStory(i));
+    for (int i = 0; i < MemoryCount + 5; ++i) {
+        const Line line = i < MemoryCount ? Memories[i] : recalledStory(i - MemoryCount).pages[0];
+        WrappedText text;
+        text.append(g.tr(line.a), 12, 217);
+        text.append(g.tr(line.b), 12, 217);
+        if (text.overflow || text.count > 4)
+            throw std::runtime_error("Journal column too tall");
+        for (int j = 0; j < text.count; ++j)
+            if (measure(text.lines[j]) > 217)
+                throw std::runtime_error("Journal overflow");
+    }
     for (int j = 0; j < MemoryCount; j++)
         check(foundStory(Object::Memory, j, j + 1));
     for (int j = 0; j < 17; j++)
@@ -202,8 +258,47 @@ void layout(Renderer& r, Game& g) {
         throw std::runtime_error("Contact card overflow");
     g.init({}, 261226, 55);
     g.start(1, 261226);
+    for (int bells = 1; bells <= 3; ++bells) {
+        g.run().flags = ((1u << bells) - 1u) << 2;
+        g.enter(2, 240, Ground);
+        check(g.script);
+    }
+    for (int b : {West, East, Abyss})
+        check(foundStory(Object::Bell, b, 1));
+    for (int id = 0; id < RoomCount; ++id) {
+        for (unsigned flags : {0u, 1u, 2u, 3u, 7u, 11u, 15u, 31u, 63u, 95u, 127u, 255u, 511u, 767u, 1023u, 2047u})
+            if (measure(checkLabel(objective(flags, id))) > 326)
+                throw std::runtime_error("Map hint exceeds safe area");
+    }
+    // The background itself contains signs. Check that changing language
+    // in the same room invalidates the cache, then restores it exactly.
+    pose(g, 1);
+    r.draw(g);
+    std::array<Ink, 96 * 26> sign{};
+    auto readSign = [&] {
+        decltype(sign) result{};
+        for (int y = 0; y < 26; ++y)
+            std::copy_n(r.cache.row(y + 42) + 190, 96, result.begin() + 96 * y);
+        return result;
+    };
+    sign = readSign();
+    auto original = g.language;
+    g.language = g.english() ? Language::Chinese : Language::English;
+    r.draw(g);
+    if (sign == readSign())
+        throw std::runtime_error("Ticket gate sign failed to switch");
+    g.language = original;
+    r.draw(g);
+    if (sign != readSign())
+        throw std::runtime_error("Room cache did not restore");
     for (int id = 0; id < RoomCount; id++) {
         pose(g, id);
+        if (measure(checkLabel(g.room().name), 14) > 122)
+            throw std::runtime_error("Room name too long");
+        checkLabel(ZoneNames[int(g.room().zone)]);
+        checkLabel(BossNames[g.room().boss]);
+        if (measure(checkLabel(g.task()), 12) > 326)
+            throw std::runtime_error("Objective too long");
         for (int j = 0; j < 7; j++) {
             g.roomTime = g.playTime = .235f + j * .51f;
             g.p.x = 4 + j * 78.f;
@@ -238,8 +333,9 @@ void layout(Renderer& r, Game& g) {
         g.finish(j);
         r.draw(g);
     }
-    std::printf("Dialogue layout: %d lines checked, widest %d/403 px. All remixed scenes and overlays drawn.\n",
-                total, widest);
+    std::printf("%s layout: %d dialogue lines, widest %d/400 px, downscaled %d at 13px, %d at 12px. All scenes "
+                "and overlays drawn.\n",
+                g.english() ? "EN" : "ZH", total, widest, size13, size12);
 }
 // Scale into another DIB with precisely the same Win32 blit used by the
 // application. It measures software scaling, not scan-out or compositor time.
@@ -345,9 +441,10 @@ void help() {
               "  -h, --help          Show usage\n"
               "  --test              Check the renderer, keyboard, save and recovery\n"
               "  --window EXE        Exercise a hidden, isolated copy of the actual game\n"
+              "  --upgrade OLD NEW   Check loading an older game save, both in isolated portable mode\n"
               "  --audio             Verify waveOut playback with silent samples\n"
               "  --bench [N]         Benchmark N frames per scene (default 90, up to 1000)\n"
-              "  --gallery DIR [Z]   Write PNG game captures to DIR with integer scaling Z (1 to 6)\n"
+              "  --gallery DIR [Z] [zh|en]  Write PNGs at integer scale Z (1 to 6) in one language\n"
               "Examples: tide_check --test | tide_check --gallery .tmp/pics 2\n"
               "Exit 0 on success, 1 on failed test or export, 2 on invalid input.");
 }
@@ -365,8 +462,16 @@ int main(int argc, char** argv) {
             help();
             return 0;
         }
-        if (cmd == "--gallery" && (argc == 3 || argc == 4)) {
-            int zoom = argc == 4 ? std::atoi(argv[3]) : 1;
+        if (cmd == "--gallery" && argc >= 3 && argc <= 5) {
+            int zoom = argc >= 4 ? std::atoi(argv[3]) : 1;
+            if (argc == 5) {
+                if (std::string(argv[4]) == "en")
+                    g->language = Language::English;
+                else if (std::string(argv[4]) != "zh") {
+                    help();
+                    return 2;
+                }
+            }
             if (zoom < 1 || zoom > 6) {
                 help();
                 return 2;
@@ -382,11 +487,15 @@ int main(int argc, char** argv) {
         } else if (cmd == "--test" && argc == 2) {
             nativeFiles();
             layout(*r, *g);
+            g->language = Language::English;
+            layout(*r, *g);
             bench(*r, *g, 3);
             if (measure(L"沉铃") <= 0)
                 return 1;
         } else if (cmd == "--window" && argc == 3) {
             windowSmoke(fs::path(argv[2]));
+        } else if (cmd == "--upgrade" && argc == 4) {
+            upgradeSmoke(fs::path(argv[2]), fs::path(argv[3]));
         } else if (cmd == "--audio" && argc == 2) {
             audioSmoke();
         } else {

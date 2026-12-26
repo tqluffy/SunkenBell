@@ -82,6 +82,13 @@ struct Canvas {
     void micro(int x, int y, const char* str, Ink color, Align side = Align::Left, int track = 1, int zoom = 1);
 };
 int measure(const wchar_t* str, int size = 12, int space = 0);
+// One paragraph, wrapped to the measured advances of the active font.
+struct WrappedText {
+    wchar_t lines[8][128]{};
+    int count = 0;
+    bool overflow = false;
+    void append(const wchar_t* text, int size, int width);
+};
 int microWidth(const char* str, int track = 1, int zoom = 1);
 struct Palette {
     Ink dark, rock, rim, fern, lit, fog, haze, air, deep, lamp;
@@ -90,6 +97,7 @@ const Palette& palette(Zone zone);
 struct Renderer {
     Canvas image{}, cache{};
     int backKey = -1;
+    Language backLanguage = Language::Chinese;
     uint32_t backSeed = 0;
 
     void draw(const Game& g);
@@ -110,7 +118,7 @@ struct Renderer {
     void staticTitle(Canvas& c);
     void staticRoom(Canvas& c, const Room& r);
     void staticEnding(Canvas& c, int id);
-    void titleLogo();
+    void titleLogo(const Game& g);
 };
 namespace art {
 void pier(Canvas& c, Dice& d, int x, int y, int w, const Palette& p, Zone zone);

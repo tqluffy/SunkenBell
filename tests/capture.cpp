@@ -77,14 +77,22 @@ struct Reel {
                        {35, 219}})
             limits[v.first] = v.second;
         linger(game, 166);
-        bool opening = false;
+        bool opening = false, englishTitle = false, optionsShown[2]{};
         int ticks = 0;
         unsigned prev = 0, buttons;
         while (input.read(reinterpret_cast<char*>(&buttons), 4)) {
             game.tick({buttons, buttons & ~prev});
             prev = buttons;
             ticks++;
-            if (ticks == 1 && game.mode == Mode::Talk) {
+            if (game.mode == Mode::Options && !optionsShown[int(game.language)]) {
+                optionsShown[int(game.language)] = true;
+                linger(game, 85);
+            }
+            if (game.mode == Mode::Title && game.english() && !englishTitle) {
+                englishTitle = true;
+                linger(game, 108);
+            }
+            if (!opening && game.mode == Mode::Talk) {
                 opening = true;
                 linger(game, 183);
             }
@@ -129,6 +137,7 @@ void help() {
               "Usage: tide_capture --preview TAPE DIRECTORY | -h | --help\n"
               "TAPE must come from tide_route --verify --save. DIRECTORY will contain frames.bgr0\n"
               "(480x270 60 FPS) and sound.s16le (32 kHz stereo). Requires about 1.5 GB free.\n"
+              "Record a story tape with --english to include language switching and English captions.\n"
               "Example: tide_capture --preview .tmp/story.run .tmp/preview\n"
               "Exit 0 on success, 1 on write/replay error, 2 on argument error.");
 }

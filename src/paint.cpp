@@ -191,11 +191,39 @@ struct Glyph {
     int width = 0, height = 0, advance = 0;
     std::vector<unsigned char> mask;
 };
+// Original 12-pixel forms for the only Chinese characters that also occur
+// in English mode. Keep the creator's name and the language selector legible
+// on PCs without the optional Chinese fonts.
+bool fallbackIdeograph(Glyph& g, wchar_t ch, int size) {
+    struct Shape {
+        wchar_t id;
+        uint16_t rows[12];
+    };
+    static constexpr Shape shapes[] = {
+        {L'风', {0x000, 0x3fc, 0x204, 0x294, 0x254, 0x224, 0x224, 0x254, 0x494, 0x50d, 0x803, 0x000}},
+        {L'子', {0x000, 0x7fc, 0x008, 0x010, 0x060, 0x040, 0xffe, 0x040, 0x040, 0x040, 0x1c0, 0x000}},
+        {L'语', {0x400, 0x2fe, 0x010, 0x07c, 0xe24, 0x2fe, 0x200, 0x27c, 0x344, 0x244, 0x07c, 0x000}},
+        {L'言', {0x040, 0x020, 0xffe, 0x000, 0x3f8, 0x000, 0x3f8, 0x000, 0x3f8, 0x208, 0x3f8, 0x000}},
+    };
+    for (const auto& shape : shapes) {
+        if (shape.id != ch)
+            continue;
+        g.advance = g.width = g.height = size;
+        g.mask.resize(size * size);
+        for (int y = 0; y < size; ++y)
+            for (int x = 0; x < size; ++x)
+                g.mask[y * size + x] = (shape.rows[y * 12 / size] & (0x800u >> (x * 12 / size))) ? 255 : 0;
+        return true;
+    }
+    return false;
+}
 struct FontBank {
     HDC dc = nullptr;
     HBITMAP bmp = nullptr;
     HGDIOBJ oldBmp = nullptr, oldFont = nullptr;
-    HFONT fonts[Cell]{};
+    // Latin UI glyphs use a native proportional face. They must not depend
+    // on the optional East Asian font pack being installed.
+    HFONT fonts[Cell * 2]{};
     Ink* pixels = nullptr;
     std::unordered_map<unsigned, Glyph> glyphs;
     FontBank() {
@@ -234,19 +262,29 @@ struct FontBank {
         auto& g = where.first->second;
         if (!where.second || !dc || !pixels)
             return g;
-        if (!fonts[size]) {
+        const bool latin = ch < 0x100;
+        auto& face = fonts[(latin ? Cell : 0) + size];
+        if (!face) {
             bool tiny = size <= 16, big = size >= 34;
-            fonts[size] =
-                CreateFontW(-size, 0, 0, 0, big ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE, GB2312_CHARSET,
-                            OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
-                            tiny ? NONANTIALIASED_QUALITY : ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
-                            big    ? L"楷体"
-                            : tiny ? L"宋体"
-                                   : L"微软雅黑");
+            const wchar_t* family = latin ? (big ? L"Georgia" : L"Tahoma")
+                                          : (big    ? L"楷体"
+                                             : tiny ? L"宋体"
+                                                    : L"微软雅黑");
+            face = CreateFontW(-size, 0, 0, 0, big ? FW_BOLD : FW_NORMAL, FALSE, FALSE, FALSE,
+                               latin ? ANSI_CHARSET : GB2312_CHARSET, OUT_TT_PRECIS, CLIP_DEFAULT_PRECIS,
+                               tiny ? NONANTIALIASED_QUALITY : ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE,
+                               family);
         }
-        HGDIOBJ old = SelectObject(dc, fonts[size]);
+        HGDIOBJ old = SelectObject(dc, face);
         if (!oldFont)
             oldFont = old;
+        if (!latin) {
+            WORD index = 0xffff;
+            if ((GetGlyphIndicesW(dc, &ch, 1, &index, GGI_MARK_NONEXISTING_GLYPHS) == GDI_ERROR ||
+                 index == 0xffff) &&
+                fallbackIdeograph(g, ch, size))
+                return g;
+        }
         SIZE ext{};
         GetTextExtentPoint32W(dc, &ch, 1, &ext);
         g.width = std::min(Cell, int(ext.cx) + 3);
@@ -323,6 +361,41 @@ int measure(const wchar_t* str, int size, int space) {
     for (; *str; str++)
         sum += fonts().glyph(*str, size).advance + space;
     return sum - space;
+}
+void WrappedText::append(const wchar_t* text, int size, int width) {
+    while (*text) {
+        while (*text == ' ')
+            ++text;
+        if (!*text)
+            break;
+        if (count >= int(std::size(lines))) {
+            overflow = true;
+            return;
+        }
+        auto& row = lines[count++];
+        int n = 0, used = 0, breakAt = 0;
+        while (text[n] && n < int(std::size(row)) - 1) {
+            int advance = fonts().glyph(text[n], size).advance;
+            if (used + advance > width)
+                break;
+            if (text[n] == ' ')
+                breakAt = n;
+            else if (text[n] > 255 && text[n] != L'「' && text[n + 1] != L'」' && text[n + 1] != L'。' &&
+                     text[n + 1] != L'，')
+                breakAt = n + 1;
+            used += advance;
+            ++n;
+        }
+        if (n == 0) {
+            overflow = true;
+            return;
+        }
+        if (text[n] && text[n] != ' ' && breakAt > 0)
+            n = breakAt;
+        std::copy_n(text, n, row);
+        row[n] = 0;
+        text += n;
+    }
 }
 void Canvas::text(int x, int y, const wchar_t* str, Ink color, int size, Align side, int space, int opacity) {
     if (side != Align::Left)
