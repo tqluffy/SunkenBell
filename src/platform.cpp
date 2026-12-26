@@ -216,7 +216,7 @@ void Audio::update(Game& g,bool active){
     if(device&&device->failed.load()){stop();g.silent=true;}
     if(device){
         device->zone.store(g.isPlayView()?int(g.room().zone):0);
-        device->risk.store(g.mode!=Mode::Playing?0:g.run().hp==1?100:g.fighting()? 70+5:g.hunter.time>0? 70:0);
+        device->risk.store(g.mode!=Mode::Playing?0:g.run().hp==1?100:g.fighting()?75:g.hunter.time>0? 70:0);
         device->pause.store(g.mode!=Mode::Playing&&g.mode!=Mode::Title&&g.mode!=Mode::Ending);
         device->volume.store(g.options().volume);
         if(active&&g.options().volume)for(auto& s:g.sounds)device->enqueue(s);

@@ -163,6 +163,12 @@ void complete(uint32_t seed,bool right){
 void controls(){
     Game g;g.init({},261226,5);
     CHECK(g.cursor==1);
+    CHECK(g.pointer(115,206,true)==Use&&g.cursor==5);
+    tap(g,Use);CHECK(g.mode==Mode::About&&g.pointer(163,164,true)==Use&&g.cursor==1);
+    CHECK(g.pointer(74,166,true)==0&&g.copyRequest==-1);
+    CHECK(g.pointer(187,137,true)==Use&&g.cursor==0);
+    tap(g,Back);CHECK(!g.availableSlots());
+    g.cursor=1;
     for(int i=0;i<4;i++)tap(g,Down);
     tap(g,Use);CHECK(g.mode==Mode::About&&g.copyRequest==-1&&!g.isPlayView());
     CHECK(std::wcscmp(Creator,L"风风风风风子")==0);

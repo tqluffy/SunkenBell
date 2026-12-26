@@ -59,7 +59,7 @@ struct Canvas {
     void light(int x,int y,Ink col,int energy=220);
     void text(int x,int y,const wchar_t* str,Ink color,int size=12,Align side=Align::Left,int space=0,int opacity=255);
     void micro(int x,int y,const char* str,Ink color,Align side=Align::Left,int track=1,int zoom=1);
-    void label(int x,int y,const wchar_t* str,Ink color,int size=12,Align side=Align::Left);
+
 };
 int measure(const wchar_t* str,int size=12,int space=0);
 int microWidth(const char* str,int track=1,int zoom=1);
@@ -71,7 +71,7 @@ struct Renderer {
     Canvas image{},cache{};
     int backKey=-1;
     uint32_t backSeed=0;
-    int textOverflow=0;
+
     void draw(const Game& g);
     void background(const Game& g);
     void stage(const Game& g);
@@ -102,6 +102,7 @@ void lamp(Canvas& c,int x,int y,Ink hue,bool on=true);
 void bell(Canvas& c,int x,int bottom,int size,Ink hue,bool active,bool eye=false);
 void colossus(Canvas& c,int x,int y,float t,bool live,bool large);
 void beast(Canvas& c,const Game& g);
+void apparition(Canvas& c,const Game& g);
 void diver(Canvas& c,int x,int y,int dir,float t,float gait,int pose,bool hurt,bool boost);
 void actor(Canvas& c,const Game& g);
 void object(Canvas& c,const Game& g,const Item& v);

@@ -255,7 +255,7 @@ void kiln(Canvas& c,const Room& r,Dice& d,const Palette& a){
     }else{
         for(int i=0;i<3;i++){
             int x=69+i*170;
-            arch(c,x, 20+185,75,96,0x731d1b,0x180f1c,false);
+            arch(c,x, 205,75,96,0x731d1b,0x180f1c,false);
             c.oval(x,119,28,30,0x96301c);
             c.glow(x,155,63,0xff7022,165, 90);
             c.glow(x,177,42,0xffb329,107,52);
@@ -279,7 +279,7 @@ void deep(Canvas& c,const Room& r,Dice& d,const Palette& a){
     int m=r.motif;
     c.grad(0,0,W,211,0x100e29,0x574478);
     c.glow(276,86,116,0x6c73cb,117,155);
-    c.oval(276,90,44,44,0x9287ad,101);c.ring(276, 90, 40+6,46,0xbd7eb8,93);
+    c.oval(276,90,44,44,0x9287ad,101);c.ring(276, 90, 46,46,0xbd7eb8,93);
     city(c,d,169,2,0x282448,0x45436d,true);
     clouds(c,d,119,180,0x826195,57);
     city(c,d,211,2,0x14152d,0x352b50,true);
@@ -323,7 +323,7 @@ void deep(Canvas& c,const Room& r,Dice& d,const Palette& a){
             c.line(x,y,x+radius-5,y+radius/5,a.lit);c.line(x,y,x+2,y+radius/2,a.fern);
         }
     }else if(m==5){
-        iron(c,102, 70,274, 70+15,0x1b1936,0x6e5272);
+        iron(c,102, 70,274, 85,0x1b1936,0x6e5272);
         c.rect(106,74,266,77,0x1e283c);
         c.text(245, 90,L"九月十七日　　大雨",0x8c8c91,14,Align::Center,2);
         for(int j=0;j<8;j++){
@@ -368,7 +368,7 @@ void tower(Canvas& c,const Room& r,Dice& d,const Palette& a){
         int k=i%5==0?74:82;
         c.line(240+ir(std::cos(angle)*k),126+ir(std::sin(angle)*k),240+ir(std::cos(angle)*88),126+ir(std::sin(angle)*88),a.fern);
     }
-    gears(c,240,126, 60+6,0x171b29,a.fern);
+    gears(c,240,126, 66,0x171b29,a.fern);
     c.line(240,126,312,141,Gold);c.line(240,127,312,142,a.dark);
     c.line(240,126,249,184,0xdd8e56);
     for(int x:{19,99,373,451}){
@@ -379,7 +379,7 @@ void tower(Canvas& c,const Room& r,Dice& d,const Palette& a){
             for(int j=0;j<5;j++)iron(c,x-21,v+6+j*14,42,7,a.rock,a.fern);
         }else bell(c,x,v+34,37,0xb29764,false);
     }
-    for(int i=0;i<6;i++)beam(c,85+i*48,0, 40+2,221, 15,0xf1c795,25);
+    for(int i=0;i<6;i++)beam(c,85+i*48,0, 42,221, 15,0xf1c795,25);
 }
 void postOffice(Canvas& c,const Room& r,Dice& d,const Palette& a){
     int m=r.motif;
@@ -485,11 +485,11 @@ void Renderer::staticTitle(Canvas& c){
     for(int j:{172,204,222,282,335,369,391,436}){
         beam(c,j,-5,-69,218,d.range(4,29),0x46bdb1,d.range(19,49));
     }
-    c.oval(336,107, 90+6,96,0x5aded5,31);c.ring(336,107,96,96,0xafeee0,69);
+    c.oval(336,107, 96,96,0x5aded5,31);c.ring(336,107,96,96,0xafeee0,69);
     c.ring(336,107,92,92,0x87efdc,39);
     clouds(c,d, 80,186,0x084457,92);
     city(c,d,198,2,0x103c49,0x1b5154,false);
-    wiretower(c,247,190, 70+9,0x0c2934,0xe26a48);
+    wiretower(c,247,190, 79,0x0c2934,0xe26a48);
     wiretower(c,441,190,109,0x0c2c33,0xc96239);
     c.curve(231,121,290,201,440,91,0x0a2735,166);
     c.curve(250,119,380,198,440,91,0x0a2735,166);
@@ -542,7 +542,7 @@ void Renderer::staticEnding(Canvas& c,int id){
             c.v(x,0,H,0x261b23);c.v(x+1,0,H,0x52312c);
             for(int j=0;j<19;j++)c.v(x+d.range(1,58),d.range(0,H),d.range(14,110),0x442529);
         }
-        c.rect( 80+7,33,307,125,0x23171c);c.rect(85,29,307,125,0xb28a65);
+        c.rect( 87,33,307,125,0x23171c);c.rect(85,29,307,125,0xb28a65);
         c.rect( 90,33,297,116,0xc9a578);
         for(int i=0;i<4;i++)c.h(115,49+i*7,d.range(94,154),0x86634d);
         c.text(244, 80,L"寄给我女儿　乔禾",0x502c29,18,Align::Center,2);
@@ -562,7 +562,7 @@ void Renderer::staticEnding(Canvas& c,int id){
         c.rect(0,163,W,H-163,0x090913);
     }else if(id==1){
         c.grad(0,0,W,H,0x0d1425,0x123f46);
-        for(int i=0;i<6;i++)arch(c,40+i*80,177, 60+4, 90,0x19404b,0x0b1826,true);
+        for(int i=0;i<6;i++)arch(c,40+i*80,177, 64, 90,0x19404b,0x0b1826,true);
         c.glow(230,106,137,0x4d947e,99);
         cables(c,d,19,Black,Teal, 90);
         iron(c,188,35,104,138,0x0d1f2b,0x346567);
@@ -660,11 +660,11 @@ void Renderer::title(const Game& g,bool plain){
         spray(c,d,x,y,d.range(5, 20),0x081922,0x17353a);
     }
     c.rect(346,213,83,7,0x040a13);c.h(344,212,74,0x38807a);
-    c.h(350,214,15,0x8c623c);c.v(352,213, 20+3,Black);c.rect(373,214,5,43,Black);
+    c.h(350,214,15,0x8c623c);c.v(352,213, 23,Black);c.rect(373,214,5,43,Black);
     c.line(353,216,375,236,Black);c.line(354,216,376,236,Black);
-    c.glow(357,195, 20+8,Gold,41);
+    c.glow(357,195, 28,Gold,41);
     diver(c,362,212,-1,t,0,0,false,false);
-    c.rect(430,123,5, 80+3,Black);c.h(420,127,25,Black);c.h(419,128,26,0x15212b);
+    c.rect(430,123,5, 83,Black);c.h(420,127,25,Black);c.h(419,128,26,0x15212b);
     c.curve(432,128,459,153,482,101,Black,224,2);
     c.curve(432,133,466,146,480,134,Black,224);
     c.v(423,128,21,Black);lamp(c,423,149,0xff9046);
@@ -684,7 +684,7 @@ void Renderer::ending(const Game& g){
         for(int i=0;i<7;i++)c.dot(183+ir(3*std::sin(t+i)),118-int(std::fmod(t*6+i*3,17.f)),0x53392c,148);
     }else if(g.ending==1){
         c.glow(240,80,34,Blood,ir(41+22*std::sin(t*1.2f)));
-        c.oval(236+ir(6*std::sin(t)), 70+8,2,2,0x9c4741);
+        c.oval(236+ir(6*std::sin(t)), 78,2,2,0x9c4741);
     }else{
         if(g.ending==0){
             c.glow(240,108, 50,0xc72519,135);
@@ -778,7 +778,7 @@ void Renderer::foreground(const Game& g){
 }
 void Renderer::stage(const Game& g){
     auto& c=image;const auto& r=g.room();
-    ambient(g);beast(c,g);
+    ambient(g);apparition(c,g);beast(c,g);
     for(int i=0;i<4;i++)door(c,g,r.exits[i],i);
     for(auto& b:r.floors)block(c,g,b);
     for(auto& v:r.items)object(c,g,v);

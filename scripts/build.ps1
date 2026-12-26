@@ -6,13 +6,17 @@ Build and test the Windows x64 game with MSVC and CMake.
 Uses the current developer shell, a custom Visual Studio installation, or
 vswhere. The build directory is local to the project.
 .PARAMETER Configuration
-Release (default) or Debug.
+Release (default), Debug, RelWithDebInfo or MinSizeRel.
 .PARAMETER VsRoot
 The Visual Studio directory that contains VC and Common7.
 .PARAMETER Target
 An optional CMake target. By default build everything and run CTest.
 .PARAMETER NoTests
 Configure without test binaries.
+.PARAMETER Asan
+Instrument a separate build with MSVC AddressSanitizer.
+.PARAMETER NoLto
+Turn off link-time optimization.
 .EXAMPLE
 pwsh -File scripts/build.ps1
 .EXAMPLE
@@ -21,16 +25,36 @@ pwsh -File scripts/build.ps1 -VsRoot 'F:\Microsoft Visual Studio\2022\Community'
 Exit status 0 for success, 1 for setup, build or test errors.
 #>
 param(
-    [ValidateSet('Debug','Release')][string]$Configuration='Release',
+    [ValidateSet('Debug','Release','MinSizeRel','RelWithDebInfo','--help')][string]$Configuration='Release',
     [string]$VsRoot='',
     [string]$Target='',
     [switch]$NoTests,
+    [switch]$Asan,
+    [switch]$NoLto,
     [Alias('h','-help')][switch]$Help
 )
 $ErrorActionPreference='Stop'
-if ($Help) {Get-Help -Full -Name $PSCommandPath; exit 0}
+if ($Help -or $Configuration -eq '--help') {
+    Write-Output @"
+Sunken Bell | build the Windows x64 game with CMake, MSVC and CTest
+Usage: pwsh -File scripts/build.ps1 [options]
+  -Configuration NAME  Release (default), Debug, MinSizeRel, RelWithDebInfo
+  -VsRoot DIR          An optional Visual Studio installation path
+  -Target NAME         Build a single target, without running tests
+  -Asan                Use a separate AddressSanitizer build
+  -NoLto               Disable link-time optimization
+  -NoTests             Build the game without the test programs
+  -h, --help           Show this help
+Examples:
+  pwsh -File scripts/build.ps1
+  pwsh -File scripts/build.ps1 -Configuration RelWithDebInfo -Asan
+Exit 0 on success. Setup, build and test errors return a nonzero code.
+"@
+    return
+}
 $root=Split-Path -Parent $PSScriptRoot
-$dir=Join-Path $root ".build/$Configuration"
+$suffix=if($Asan){'-ASan'}elseif($NoLto){'-NoLTO'}else{''}
+$dir=Join-Path $root ".build/$Configuration$suffix"
 if (!$VsRoot) { $VsRoot=$env:VSINSTALLDIR }
 if (!$VsRoot) {
     $vswhere="${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -60,9 +84,11 @@ try {
     $env:INCLUDE="$tools\include;$kits\Include\$sdk\ucrt;$kits\Include\$sdk\um;$kits\Include\$sdk\shared;$kits\Include\$sdk\winrt"
     $env:LIB="$tools\lib\x64;$kits\Lib\$sdk\um\x64;$kits\Lib\$sdk\ucrt\x64"
     $generator=if (Get-Command ninja -ErrorAction SilentlyContinue) {'Ninja'} else {'NMake Makefiles'}
+    $sanitize=if($Asan){'ON'}else{'OFF'}
+    $lto=if($Asan -or $NoLto){'OFF'}else{'ON'}
     $testing=if($NoTests){'OFF'}else{'ON'}
     Write-Host "Sunken Bell | Windows x64 | $Configuration | $generator | SDK $sdk"
-    & cmake -S $root -B $dir -G $generator "-DCMAKE_BUILD_TYPE=$Configuration" "-DBUILD_TESTING=$testing" "-DCMAKE_CXX_COMPILER=cl.exe"
+    & cmake -S $root -B $dir -G $generator "-DCMAKE_BUILD_TYPE=$Configuration" "-DBUILD_TESTING=$testing" "-DCMAKE_CXX_COMPILER=cl.exe" "-DTIDE_ASAN=$sanitize" "-DTIDE_LTO=$lto"
     if($LASTEXITCODE){throw 'CMake configuration failed.'}
     $arguments=@('--build',$dir)
     if($Target){$arguments+=@('--target',$Target)}

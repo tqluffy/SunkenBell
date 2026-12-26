@@ -7,7 +7,7 @@ namespace tide {
 
 enum Key : uint32_t {
     Left=1, Right=2, Up=4, Down=8, Jump=16, Ring=32, Dash=64, Use=128,
-    MapKey=256, BookKey=512, Back=1024, Retry=2048, Alt=4096, Full=8192
+    MapKey=256, BookKey=512, Back=1024, Retry=2048, Full=8192
 };
 struct Input {
     uint32_t held=0, pressed=0;
@@ -27,7 +27,7 @@ enum class Mode {
 };
 enum class Question { Replace, Exit, ToTitle, Sever, Signal, Recall };
 enum class Event { None, Roots, Wave, Beam, Rush };
-enum class Fx { Spark, Drops, Dash, Dust, Leaf, Hit, Note, Bubble };
+enum class Fx { Spark, Drops, Dash, Dust, Hit, Note, Bubble };
 struct Particle {
     float x=0,y=0,vx=0,vy=0,life=0,ttl=0;
     Fx type=Fx::Spark;
@@ -100,7 +100,7 @@ struct Game {
     bool fromArchive=false, freshRecord=false;
     uint32_t daily=100101, custom=100101, entropy=1337;
     bool quitting=false,dirty=false,pad=false,saveFailed=false,silent=false;
-    float uiTime=0,modeTime=0,confirmTime=0,playTime=0,roomTime=0,freeze=0;
+    float uiTime=0,modeTime=0,playTime=0,roomTime=0,freeze=0;
     float shake=0,flash=0,travel=0,banner=0,hintTime=0,toastTime=0;
     float retryTime=0,saveLight=0,homeTap=0,doorWait=0;
     const wchar_t* hint=L"";
@@ -111,10 +111,9 @@ struct Game {
     Attack attack{};
     int sequence=0,attackNo=0,homeCount=0;
     float beat=0,win=0,signal=0,apparition=0;
-    bool saveOnResume=false;
     Dice effects{12345};
     std::array<Particle,192> particles{};
-    int particleIndex=0;
+    unsigned particleIndex=0;
     List<Sound,24> sounds;
 
     Run& run(){return data.runs[slot];}
@@ -131,7 +130,7 @@ struct Game {
     int phoneCount()const{return bits(run().phones);}
     int availableSlots()const{return int(data.runs[0].active+data.runs[1].active);}
     const wchar_t* task()const;
-    bool pauseable()const;
+
     bool isPlayView()const;
     Target nearTarget()const;
     const Knot* currentKnot()const;
@@ -142,6 +141,7 @@ struct Game {
     void relays();
     void init(const Profile& profile,uint32_t dailyKey,uint32_t randomSeed);
     void tick(Input in);
+    uint32_t pointer(int x,int y,bool click);
     void enter(int id,int x,int y,bool announce=true);
     void start(int which,uint32_t seed);
     void resume(int which);

@@ -73,7 +73,7 @@ int Game::phone(int index)const{
     for(int n:Phones)if((run().phones&bit(n)) && !index--)return n;
     return 2;
 }
-bool Game::pauseable()const{return mode==Mode::Playing||mode==Mode::Phone||mode==Mode::Map||mode==Mode::Journal;}
+
 bool Game::isPlayView()const{
     if(mode==Mode::Title||mode==Mode::Seed||mode==Mode::Continue||mode==Mode::Archive||mode==Mode::About||mode==Mode::Credits)return false;
     if(mode==Mode::Options||mode==Mode::Manual)return previous==Mode::Pause;
@@ -245,6 +245,93 @@ void Game::tick(Input in){
     if(in.tap(Full)){data.opts.fullscreen^=1;mark();}
     if(mode==Mode::Playing)play(in);else menu(in);
     if(uiTime>7200)uiTime-=7200;
+}
+// Mouse coordinates are converted to 480 x 270 before hit testing. Return
+// button edges to the same menu state machine used by the keyboard and pad.
+uint32_t Game::pointer(int x,int y,bool click){
+    if(unsigned(x)>=W||unsigned(y)>=H)return 0;
+    auto inside=[&](int u,int v,int w,int h){return x>=u&&x<u+w&&y>=v&&y<v+h;};
+    auto hover=[&](int i){
+        if(i!=cursor){sound(Sfx::Move);cursor=i;copyStatus=0;}
+        pad=false;
+    };
+    unsigned select=click?uint32_t(Use):0u;
+    switch(mode){
+    case Mode::Title:
+        if(inside(43,115,145,119)){
+            int i=(y-115)/17;
+            if(i==0&&!availableSlots())return 0;
+            hover(i);return select;
+        }
+        break;
+    case Mode::About:
+        if(inside(79,124,321,27)){hover(0);return select;}
+        if(inside(79,156,321,27)){hover(1);return select;}
+        if(click&&inside(277,229,108,25))return Back;
+        break;
+    case Mode::Continue:
+        if(inside(89,85,303,96)){hover((y-85)/48);return select;}
+        break;
+    case Mode::Pause:
+        if(inside(152,62,186,147)){hover((y-62)/21);return select;}
+        break;
+    case Mode::Confirm:
+        if(inside(153,149,193,28)){hover(x>=248?1:0);return select;}
+        break;
+    case Mode::Phone:
+        if(inside(106,55,268,phoneCount()*16)){hover((y-55)/16);return select;}
+        break;
+    case Mode::Seed:
+        if(inside(132,91,216,62)){hover((x-132)/36);return click?(y<117?Up:Down):0;}
+        if(click&&inside(129,207,223,29))return x<251?Use:Back;
+        if(click&&inside(238,151,142,23))return x<324?Dash:Ring;
+        break;
+    case Mode::Archive:
+        if(inside(85,92,314,92)){hover((y-92)/23);return select;}
+        if(click&&inside(264,32,134,29))return Right;
+        break;
+    case Mode::Options:
+        if(inside(82,54,313,160)){
+            hover((y-54)/20);
+            if(!click)return 0;
+            if(cursor==7)return Use;
+            if(cursor==0&&x>=249&&x<360){
+                data.opts.volume=clampi((x-249)/11+1,1,10);mark();sound(Sfx::Move);return 0;
+            }
+            if(cursor==1&&x>=304&&x<360){
+                data.opts.brightness=clampi((x-304)/11,0,4);mark();sound(Sfx::Move);return 0;
+            }
+            return x>=195&&x<239?Left:Right;
+        }
+        break;
+    case Mode::Journal:
+        if(click&&inside(34,54,141,24)&&(x>=95)!=bool(tab))return Right;
+        if(click&&inside(34,82,157,(tab?5:7)*18)){
+            int first=clampi(cursor-3,0,tab?0:MemoryCount-7);
+            hover(first+(y-82)/18);return select;
+        }
+        if(click&&inside(234,196,176,23)&&tab)return Use;
+        break;
+    case Mode::Map:
+        if(click)for(auto& r:world.rooms){
+            if((run().visited&bit(r.id))&&inside(225+r.col*38,117+r.row*18,31,17)){
+                hover(r.id);break;
+            }
+        }
+        break;
+    case Mode::Playing:
+        if(click){
+            pad=false;
+            if(auto k=currentKnot()){
+                if(d2(p.x,p.y-10,float(k->x),float(k->y))<sq(options().assist?64.f:47.f))return Ring;
+            }
+            return nearTarget()?Use:Ring;
+        }
+        break;
+    case Mode::Manual:case Mode::Talk:case Mode::Ending:case Mode::Dying:case Mode::Credits:return select;
+    }
+    if(click&&(mode==Mode::Continue||mode==Mode::Archive)&&inside(294,201,71,40))return Back;
+    return 0;
 }
 void Game::menu(Input in){
     bool ok=in.tap(Use|Jump),cancel=in.tap(Back|Ring);

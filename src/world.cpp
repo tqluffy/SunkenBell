@@ -216,7 +216,7 @@ struct Builder {
         item(O::Stamp,407,Ground,RedStamp);
         room(44,-4,3,Z::Mail,4,L"无人签收");
         land(0,W);bar(55,149,65);bar(205,106, 70);bar(362,149,65);
-        veil(131, 70+8,46);veil(302, 70+8,46);
+        veil(131, 78,46);veil(302, 78,46);
         pair(85,149,394,149);pair(240,106,144,78);pair(394,149,85,149);r->boss=5;
         item(O::Letter,240,Ground);
         room(45,-3,3,Z::Mail,5,L"蓝墨档案");
@@ -249,7 +249,7 @@ struct Builder {
         shaft(39,162,Ground,38,439,Ground,0,Defeated);
         shaft(23,421,Ground,41,390,Ground,Post,Post);
         across(40,41);across(41,42);
-        shaft(40,58,Ground,43, 50+2,Ground,Solved);
+        shaft(40,58,Ground,43, 52,Ground,Solved);
         shaft(42,429,Ground,45,427,Ground,Solved);
         across(43,44,Stamps);across(44,45,0,Stamps);
     }

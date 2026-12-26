@@ -44,9 +44,32 @@ void key(Canvas& c,int x,int y,const char* str,Ink col=Bone){
 void titleText(Canvas& c,int x,int y,const wchar_t* name,const char* extra,int w){
     c.text(x,y,name,Pearl,16,L,2);c.micro(x+w-1,y+6,extra,Dim,R,2);rule(c,x,y+22,w);
 }
+// The HUD only prints unsigned counters. This small bounded writer avoids
+// pulling the CRT floating-point formatting machinery into the game binary.
+template<class Char,class... Args>
+void counters(Char* out,size_t capacity,const Char* format,Args... numbers){
+    if(!capacity)return;
+    const uint64_t values[]={uint64_t(numbers)...,0};
+    size_t at=0,number=0;
+    auto append=[&](Char value){if(at+1<capacity)out[at++]=value;};
+    while(*format){
+        if(*format!='%'){append(*format++);continue;}
+        ++format;
+        int width=1;
+        if(*format=='0'){++format;if(*format>='1'&&*format<='9')width=int(*format++-'0');}
+        if(*format!='d'&&*format!='u')break;
+        ++format;
+        uint64_t value=values[std::min(number++,sizeof...(numbers))];
+        Char temp[24]{};int digits=0;
+        do{temp[digits++]=Char('0'+value%10);value/=10;}while(value);
+        for(int j=digits;j<width;j++)append(Char('0'));
+        while(digits)append(temp[--digits]);
+    }
+    out[at]=0;
+}
 void clockText(char* out,size_t n,uint64_t ticks){
-    int seconds=int(ticks/120);
-    std::snprintf(out,n,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
+    uint64_t seconds=ticks/120;
+    counters(out,n,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
 }
 void note(Canvas& c,int x,int y,int width,const wchar_t* str){
     c.text(x+width/2,y,str,Dim,12,C);
@@ -142,7 +165,7 @@ void Renderer::menu(const Game& g){
             const wchar_t* state=g.copyStatus<0?L"剪贴板正忙，请重试":g.cursor?L"已复制网址":L"已复制邮箱地址";
             c.text(240,193,state,redInk,12,C);
         }else c.micro(240,197,"WUTING    /    SUNKEN BELL",sepia,C,2);
-        c.text(240,237,g.pad?L"方向键  选择      A  复制      B  返回":L"↑ ↓  选择      回车  复制      Esc  返回",Bone,12,C);
+        c.text(240,237,g.pad?L"方向键  选择      A  复制      B  返回":L"点击或回车复制           Esc  返回",Bone,12,C);
         break;
     }
     case Mode::Pause:{
@@ -161,20 +184,20 @@ void Renderer::menu(const Game& g){
         fog(c);panel(c, 70,39,340,193);titleText(c,91,54,L"继续下潜","DIVE LOG",298);
         for(int i=0;i<2;i++){
             auto& r=g.data.runs[i];int y=92+i*48;bool on=g.cursor==i;
-            if(on)selection(c,91,y-6,304, 40+3);
+            if(on)selection(c,91,y-6,304, 43);
             c.text(117,y,i?L"异潮挑战":L"故事模式",on?Gold:Bone,14,L,1);
             c.text(235,y,g.world[r.room].name,on?Pearl:Dim,14);
             wchar_t info[ 90];
-            std::swprintf(info,90,L"大钟 %d / 3    遗物 %d / 12    房间 %d / %d",bits(r.flags&Bells),bits(r.relics),bits(r.visited),(r.flags&Post)?RoomCount:MainRooms);
+            counters(info,90,L"大钟 %d / 3    遗物 %d / 12    房间 %d / %d",bits(r.flags&Bells),bits(r.relics),bits(r.visited),(r.flags&Post)?RoomCount:MainRooms);
             c.text(117,y+18,info,Dim);
         }
         nav(c,g,204);break;
     }
     case Mode::Seed:{
-        fog(c);panel(c,62, 20+6,356,218);
+        fog(c);panel(c,62, 26,356,218);
         titleText(c,82,41,L"异潮挑战","UNDERTOW",316);
         note(c,82,74,316,L"同一潮号会重现同一组地形、敌人和铃桩顺序");
-        char str[16];std::snprintf(str,sizeof str,"%06u",g.custom);
+        char str[16];counters(str,sizeof str,"%06u",g.custom);
         for(int i=0;i<6;i++){
             bool selected=g.cursor==i;int x=138+36*i;
             char ch[]={str[i],0};
@@ -231,14 +254,14 @@ void Renderer::hud(const Game& g){
         art::symbol(c,389+14*j,15,0,on?Gold:0x47545b);
     }
     art::symbol(c,434,15,4,Gold);
-    char number[64];std::snprintf(number,sizeof number,"%02d/12",bits(g.run().relics));
+    char number[64];counters(number,sizeof number,"%02d/12",bits(g.run().relics));
     c.micro(468,13,number,Pearl,R);
     if(g.options().clock||g.run().seed){
         clockText(number,sizeof number,g.run().ticks);
         c.wash(413,26,61,11,Black,146);c.micro(468,29,number,Bone,R);
     }
     if(g.fighting()){
-        c.wash(160,5,160,30,Black,189);
+        c.wash(174,5,132,30,Black,189);
         c.text(240,7,BossNames[g.room().boss],0xffc190,14,C,2);
         int n=g.room().steps();
         for(int i=0;i<n;i++){
@@ -295,7 +318,7 @@ void Renderer::hud(const Game& g){
     }else if(g.room().id<=2 || (g.room().id==7&&!g.cleared()) || g.room().id==17){
         c.wash(0,249,W,21,Black,194);
         c.text(240,253,g.pad?L"摇杆 移动   A 跳跃   X 敲铃   Y 冲刺   B 交互   视图 地图":
-            L"A D 移动    空格 跳跃    J 敲铃    Shift 冲刺    E 交互    M 地图",Bone,12,C);
+            (g.has(Boot)?L"A D 移动    空格 跳跃    J 敲铃    Shift 冲刺    E 交互    M 地图":L"A D 移动    空格 跳跃    J 敲铃    E 交互    M 地图    Esc 暂停"),Bone,12,C);
     }
     if(g.saveLight>.1f && !g.saveFailed){
         c.dot(469,240,Ice);diamond(c,469,240,3,Teal);
@@ -379,10 +402,10 @@ void Renderer::atlas(const Game& g){
     c.text(27,197,r.name,Pearl,14);
     c.text(133,199,ZoneNames[int(r.zone)],Dim);
     wchar_t str[96];
-    std::swprintf(str,96,L"房间 %02d / %02d    遗物 %02d / 12",bits(a.visited),g.totalRooms(),bits(a.relics));
+    counters(str,96,L"房间 %02d / %02d    遗物 %02d / 12",bits(a.visited),g.totalRooms(),bits(a.relics));
     c.text(452,199,str,Gold,12,R);
     c.text(27,218,L"当前目标",Teal);c.text(91,218,g.task(),Bone);
-    if(a.seed){char seed[20];std::snprintf(seed,sizeof seed,"#%06u",a.seed);c.micro(449,222,seed,Gold,R);}
+    if(a.seed){char seed[20];counters(seed,sizeof seed,"#%06u",a.seed);c.micro(449,222,seed,Gold,R);}
     c.text(27,239,g.pad?L"方向键 选房间    A 定位    RB 日志    B 关闭":L"方向键 选房间    E 定位    Tab 日志    M 关闭",Dim);
     art::symbol(c,343,244,3,Ice);c.text(352,239,L"电话",Dim);
     diamond(c,391,244,3,Gold);c.text(399,239,L"遗物",Dim);
@@ -409,12 +432,12 @@ void Renderer::book(const Game& g){
             selection(c,36,v-3,154,17);known=opened;
             if(opened)body=g.tab?recalledStory(i).pages[0]:Memories[i];
         }
-        char number[8];std::snprintf(number,sizeof number,"%02d",i+1);
+        char number[8];counters(number,sizeof number,"%02d",i+1);
         c.micro(56,v+4,number,i==g.cursor?Gold:Subtle);
         c.text(78,v,str,i==g.cursor?Gold:opened?Bone:Subtle);
     }
     c.v(199,84,129,Rule);int center=323;
-    art::symbol(c,center, 90+4,g.tab?0:4,known?Gold:Dim);
+    art::symbol(c,center, 94,g.tab?0:4,known?Gold:Dim);
     diamond(c,center,94,12,known?Edge:Rule);
     c.text(center,114,known?body.who:L"水下只剩杂音",known?Pearl:Dim,14,C);
     if(known){
@@ -434,7 +457,7 @@ void Renderer::book(const Game& g){
     }
     rule(c,37,222,406);
     wchar_t status[128];
-    std::swprintf(status,128,L"遗物 %d / 12     大钟 %d / 3     敲铃 %u 次     失足 %u 次",bits(g.run().relics),bits(g.run().flags&Bells),g.run().rings,g.run().deaths);
+    counters(status,128,L"遗物 %d / 12     大钟 %d / 3     敲铃 %u 次     失足 %u 次",bits(g.run().relics),bits(g.run().flags&Bells),g.run().rings,g.run().deaths);
     c.text(240,231,status,Dim,12,C);
 }
 void Renderer::dialog(const Game& g){
@@ -446,7 +469,7 @@ void Renderer::dialog(const Game& g){
         c.h(34,y,67,Gold);
     }
     c.text( 40,y+11,l.who,Gold,14,L,1);
-    char count[28];std::snprintf(count,sizeof count,"%02d / %02d",g.pageAt+1,g.script.count);
+    char count[28];counters(count,sizeof count,"%02d / %02d",g.pageAt+1,g.script.count);
     c.micro(438,y+16,count,Subtle,R,2);
     c.text( 40,y+34,l.a,Bone,14);
     c.text( 40,y+54,l.b,Bone,14);
@@ -507,10 +530,10 @@ void Renderer::overlays(const Game& g){
         c.text(240,148,L"正在返回本室入口",Dim,12,C,1,alpha);break;
     }
     case Mode::Archive:{
-        fog(c);panel(c, 60, 20+3,360,224);
+        fog(c);panel(c, 60, 23,360,224);
         titleText(c,81,39,L"潮汐档案",g.tab?"<  UNDERTOW  >":"<  STORY  >",318);
         wchar_t text[92];
-        std::swprintf(text,92,L"结局 %d / 3      遗物 %d / 12       返航 %u 次",bits(g.data.endings),bits(g.data.relics),g.data.wins);
+        counters(text,92,L"结局 %d / 3      遗物 %d / 12       返航 %u 次",bits(g.data.endings),bits(g.data.relics),g.data.wins);
         c.text(240,72,text,Dim,12,C);
         for(int i=0;i<4;i++){
             int top=96+i*23;
@@ -521,10 +544,10 @@ void Renderer::overlays(const Game& g){
                 c.text(378,top+2,known?L"番外来信":L"通关后沿线电话",Dim,12,R);
             }else if(known){
                 char num[32];uint64_t ticks=g.data.records[g.tab][i];
-                if(ticks)clockText(num,sizeof num,ticks);else std::snprintf(num,sizeof num,"--:--:--");
+                if(ticks)clockText(num,sizeof num,ticks);else counters(num,sizeof num,"--:--:--");
                 c.micro(378,top+5,num,Bone,R);
                 if(g.tab&&g.data.bestSeeds[i]){
-                    std::snprintf(num,sizeof num,"#%06u",g.data.bestSeeds[i]);
+                    counters(num,sizeof num,"#%06u",g.data.bestSeeds[i]);
                     c.micro(295,top+5,num,Dim,R);
                 }
             }
@@ -540,7 +563,7 @@ void Renderer::overlays(const Game& g){
         char num[32];clockText(num,sizeof num,g.run().ticks);
         c.micro(240,110,num,Gold,C,2,2);
         wchar_t text[100];
-        std::swprintf(text,100,L"遗物 %d / 12      敲铃 %u      死亡 %u",bits(g.run().relics),g.run().rings,g.run().deaths);
+        counters(text,100,L"遗物 %d / 12      敲铃 %u      死亡 %u",bits(g.run().relics),g.run().rings,g.run().deaths);
         c.text(240,136,text,Bone,12,C);
         c.text(240,158,g.freshRecord?L"新的最佳时间":g.run().assisted?L"辅助潜水已开启":L"本次航行已记入档案",Teal,12,C);
         c.text(240,184,g.has(Letter)?L"谢谢你听到最后。原存档可以继续探索。":L"继续游戏，在电话中选择「夜间投递」进入番外。",Dim,12,C);

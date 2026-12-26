@@ -40,7 +40,7 @@ enum class Kind : uint8_t { Land, Grate, Echo, Lift, Drift };
 enum class Object : uint8_t {
     Phone, Boot, Lung, Bell, Memory, Lever, Note, Sever, Signal, Home, Stamp, Letter
 };
-enum class Danger : uint8_t { Thorn, Steam, Ray, Wisp, Listener, Jaw, Tide };
+enum class Danger : uint8_t { Thorn, Steam, Ray, Wisp, Listener, Jaw };
 enum class Dir : int { Left=0, Right=1, Up=2, Down=3 };
 enum Flag : uint32_t {
     Boot=1, Lung=2, West=4, East=8, Abyss=16, FuseL=32, FuseR=64,
@@ -95,6 +95,6 @@ extern const int Phones[TelCount];
 extern const int Relics[MemoryCount];
 extern const wchar_t* const ZoneNames[];
 extern const wchar_t* const BossNames[];
-constexpr int bossRoom(int index){return index==1?9:index==2?19:index==3?32:index==4?38:44;}
+
 inline int bits(uint64_t v){int n=0;while(v){v&=v-1;n++;}return n;}
 } // namespace tide

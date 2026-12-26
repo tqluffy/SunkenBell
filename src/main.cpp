@@ -84,7 +84,7 @@ struct Window {
     int64_t frequency=0;
     uint64_t nextSave=0;
     int lastRoom=-1;
-    float idle=0;
+    int pointerX=-1,pointerY=-1;
 
     void autosave(bool force=false){
         if(!allowWrite || !(force||game.dirty))return;
@@ -182,6 +182,25 @@ struct Window {
             auto& limits=*reinterpret_cast<MINMAXINFO*>(l);
             limits.ptMinTrackSize={W+18,H+40};return 0;
         }
+        case WM_MOUSEMOVE:case WM_LBUTTONDOWN:{
+            int w0=viewport.right-viewport.left,h0=viewport.bottom-viewport.top;
+            if(!w0||!h0||!active)return 0;
+            int x=(int(short(LOWORD(l)))-viewport.left)*W/w0;
+            int y=(int(short(HIWORD(l)))-viewport.top)*H/h0;
+            bool clicked=msg==WM_LBUTTONDOWN;
+            if(clicked||x!=pointerX||y!=pointerY){
+                taps|=game.pointer(x,y,clicked);pointerX=x;pointerY=y;
+            }
+            return 0;
+        }
+        case WM_RBUTTONDOWN:
+            if(active){taps|=game.mode==Mode::Playing?Ring:Back;game.pad=false;}
+            return 0;
+        case WM_MOUSEWHEEL:
+            if(game.mode!=Mode::Playing&&active){
+                taps|=GET_WHEEL_DELTA_WPARAM(w)>0?Up:Down;game.pad=false;
+            }
+            return 0;
         case WM_KEYDOWN:case WM_KEYUP:
             key(unsigned(w),msg==WM_KEYDOWN);return 0;
         case WM_SYSKEYDOWN:
@@ -194,7 +213,7 @@ struct Window {
             if(w==VK_RETURN){key(unsigned(w),false);return 0;}
             break;
         case WM_SETCURSOR:
-            if(LOWORD(l)==HTCLIENT && fullscreen){SetCursor(nullptr);return TRUE;}
+            if(LOWORD(l)==HTCLIENT && fullscreen && game.mode==Mode::Playing){SetCursor(nullptr);return TRUE;}
             break;
         case WM_QUERYENDSESSION:autosave(game.run().active!=0);return TRUE;
         case WM_CLOSE:game.quitting=true;return 0;
@@ -270,6 +289,7 @@ struct Window {
         }
         if(fullscreen!=bool(game.options().fullscreen))toggle(!fullscreen);
         audio.update(game,active);
+        if(fullscreen&&game.mode!=Mode::Playing)SetCursor(LoadCursorW(nullptr,IDC_ARROW));
         renderer.draw(game);
         if(recovery&&game.mode==Mode::Title){
             auto& c=renderer.image;

@@ -60,6 +60,7 @@ void pose(Game& g,int id){
     g.enter(id,x,Ground);g.setMode(Mode::Playing);
     g.roomTime=g.playTime=2.72f;g.travel=0;g.p.invul=0;g.banner=0;g.saveLight=0;
     g.hintTime=0;
+    if(id==27 || id==4 || id==31 || id==10)g.apparition=1.6f;
     if(id==1||id==4||id==11||id==24||id==29||id==35){g.chime();g.ring.life=.43f;}
     if(id==44){g.attack.x=177;g.attack.y=162;}
     if(id==40||id==43||id==44){auto pair=g.currentPair();g.ring={float(pair->ax),float(pair->ay)-10,0,0,3.8f,0};}
@@ -97,6 +98,51 @@ void gallery(Renderer& r,Game& g,const fs::path& root,int zoom){
     g.setMode(Mode::Credits);save(L"credits.png");
     g.setMode(Mode::Title);g.confirm(Question::Replace);save(L"confirm.png");
     std::wcout<<L"Rendered world and menus at "<<W*zoom<<L"x"<<H*zoom<<L" to "<<root<<L"\n";
+}
+void layout(Renderer& r,Game& g){
+    int widest=0,total=0;
+    auto check=[&](const Script& script){
+        for(int j=0;j<script.count;j++){
+            auto& line=script.pages[j];
+            for(auto text:{line.a,line.b}){
+                int width=measure(text,14);
+                widest=std::max(widest,width);
+                if(width>403)throw std::runtime_error("Dialogue does not fit its panel");
+                ++total;
+            }
+        }
+    };
+    check(newGameStory());
+    for(int j=0;j<MemoryCount;j++)check(foundStory(Object::Memory,j,j+1));
+    for(int j=0;j<17;j++)check(foundStory(Object::Note,j,0));
+    for(int j:{West,East,Abyss})check(foundStory(Object::Bell,j,3));
+    for(int j=1;j<=5;j++){check(arenaStory(j,false));check(arenaStory(j,true));}
+    for(int j=0;j<4;j++){check(finishStory(j));check(postStory(j));}
+    for(auto kind:{Object::Home,Object::Boot,Object::Lung,Object::Stamp,Object::Lever})
+        for(int count:{1,2,12})check(foundStory(kind,0,count));
+    if(measure(ContactMail,16)>215||measure(ContactWeb,16)>215||measure(Creator,24,2)>216)
+        throw std::runtime_error("Contact card overflow");
+    g.init({},261226,55);g.start(1,261226);
+    for(int id=0;id<RoomCount;id++){
+        pose(g,id);
+        for(int j=0;j<7;j++){
+            g.roomTime=g.playTime=.235f+j*.51f;g.p.x=4+j*78.f;
+            g.p.y=j%2==0?float(Ground):110.f;g.p.invul=j/6.f;
+            if(g.fighting()){
+                g.attack.type=Event(1+j%4);g.attack.tell=1;g.attack.age=.55f+j*.15f;
+                g.attack.length=1.66f;g.attack.x=127;g.attack.y=145;g.attack.speed=196;
+            }
+            r.draw(g);
+        }
+    }
+    g.run().relics=4095;g.run().hp=g.hpMax();
+    for(auto m:{Mode::Pause,Mode::Continue,Mode::Map,Mode::Journal,Mode::Options,Mode::Seed,
+        Mode::Archive,Mode::Phone,Mode::About,Mode::Manual,Mode::Dying,Mode::Credits,Mode::Title}){
+        g.ending=2;g.tab=0;g.previous=Mode::Pause;g.setMode(m);r.draw(g);
+        g.pad=true;r.draw(g);g.pad=false;
+    }
+    for(int j=0;j<4;j++){g.finish(j);r.draw(g);}
+    std::printf("Dialogue layout: %d lines checked, widest %d/403 px. All remixed scenes and overlays drawn.\n",total,widest);
 }
 void bench(Renderer& r,Game& g,int frames){
     g.init({},261226,221);g.start(0,0);
@@ -146,7 +192,7 @@ int main(int argc,char** argv){
             bench(*r,*g,frames);
         }else if(cmd=="--test"&&argc==2){
             nativeFiles();
-            bench(*r,*g,3);
+            layout(*r,*g);bench(*r,*g,3);
             if(measure(L"沉铃")<=0)return 1;
         }else if(cmd=="--window"&&argc==3){
             windowSmoke(fs::path(argv[2]));

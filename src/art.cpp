@@ -783,6 +783,114 @@ void trap(Canvas& c,const Game& g,const Trap& v){
     default:break;
     }
 }
+void apparition(Canvas& c,const Game& g){
+    const int id=g.room().id;
+    const float t=g.playTime,s=g.apparition;
+    const int look=ir(g.p.x);
+    auto child=[&](int x,int y,int a,int lean){
+        if(a<=0)return;
+        int z=x+lean;
+        c.oval(z,y-21,6,7,0x01040a,a);
+        for(int j=0;j<7;j++){
+            int u=z+j*2-6;
+            c.line(u,y-19,u-1,y-9+(j%3),0x030510,a);
+        }
+        c.wash(x-4,y-15,9,10,0x050913,a);
+        c.wash(x-6,y-8,13,4,0x080b14,a);
+        c.wash(x-3,y-5,2,5,0x080710,a);c.wash(x+2,y-5,2,5,0x080710,a);
+        c.wash(x-4,y-15,10,2,0x8d342b,a);
+        c.dot(z-3,y-21,0xffc889,a);c.dot(z+1,y-21,0xffc889,a);
+        c.line(z+4,y-24,z+5,y-18,0x537781,a*2/3);
+    };
+    auto hand=[&](int x,int y,int dir,int a){
+        c.line(x,y,x+dir*4,y+29,0x0a0a12,a);
+        c.wash(x-2,y+3,6,17,0x0b0a16,a);
+        c.oval(x,y,5,7,0x090a15,a);
+        for(int j=-2;j<=2;j++){
+            int u=x+j*2;
+            c.line(u,y-2,x+j*3,y-8,0x050a10,a);
+            c.line(x+j*3,y-8,x+j*4,y-14+std::abs(j)*2,0x050611,a);
+            c.dot(x+j*4,y-14+std::abs(j)*2,0x967971,a/2);
+        }
+    };
+    if(id==0){
+        if(!(g.run().seen&bit(18)))child(379,218,216,-2);
+        else if(s>0){
+            int dist=ir(23*std::min(1.f,2.f*(1.25f-s)));
+            child(379,218+dist,ir(172*clampf((s-.75f)*2,0,1)),3);
+            for(int j=0;j<3;j++)c.ring(379,219+4*j,ir((1.25f-s)*30)+6,2,0x88cec6,ir( 90*s));
+        }
+    }
+    if(id==2&&s>0){
+        int x=clampi(int(480-g.p.x*.59f), 70,414);
+        int a=ir(clampf(s*.78f,0,1)*245);
+        for(int i=0;i<3;i++)child(x+i*19,218,a/(i+1),ir(3*std::sin(t+i)));
+        c.glow(157,194,31,0xc23c26,a/3);
+    }
+    if(id==4 && s>0){
+        int a=ir(228*clampf(s*1.76f,0,1));
+        for(int x:{120,240,360}){
+            int y=130+ir(std::sin(t*1.61f+x)*7);
+            c.oval(x,y,15,18,0x03121a,a);
+            c.oval(x,y+3,10,14,0x5a825e,a*3/4);
+            for(int sign:{-1,1}){
+                c.oval(x+sign*4,y,3,5,0x090911,a);
+                c.dot(x+sign*4+(look<x?-1:1),y,0xcbe4b4,a);
+                hand(x+sign*19,y+3,sign,a);
+            }
+            c.oval(x,y+10,3,4,0x0a0a10,a);
+        }
+    }
+    if(id==10&&s>0){
+        int a=ir(208*clampf(s*2,0,1));
+        for(int x:{55,173,307,425})child(x,181,a,3);
+    }
+    if(id==20&&s>0){
+        for(int i=0;i<7;i++){
+            int x=45+i*65,y=118;
+            c.oval(x,y,14,8,0x0a0412,189);
+            c.oval(x,y,10,4,0xb1332c,ir(s*88));
+            c.oval(x+clampi((look-x)/65,-5,5),y,2,5,0x0e0a13);
+            if(s>.45f)c.dot(x+1,y-2,Gold);
+        }
+    }
+    if(id==27 && s>0){
+        int a=ir(238*clampf(s,0,1));
+        for(int j=0;j<15;j++){
+            int x=31*j+24,y=163+((j*37)%19)+ir(std::sin(j+t)*1.1f);
+            int dx=clampi((look-x)/38,-3,3);
+            c.oval(x,y+20,13,13,0x080817,a);
+            c.oval(x,y,9,12,0x080817,a);
+            c.oval(x+dx,y,6,8,0x947883,a);
+            for(int k:{-1,1})c.oval(x+dx+3*k,y-1,1,2,Black,a);
+            c.oval(x+dx,y+5,2,2,Black,a);
+        }
+    }
+    if(id==30&&s>0){
+        int count=clampi(ir((2.8f-s)*6),1,7);
+        for(int i=0;i<count;i++)child(25+i*63,173,ir(215*clampf(s,0,1)),i%2?3:-4);
+        for(int i=0;i<5;i++)c.line(189+6*i,128,193+6*i,138,0xb96449,ir(101*s));
+    }
+    if(id==31&&s>0){
+        int x=ir(560-(2.2f-s)*410);
+        c.glow(x,148,127,0xffdabd,135,33);
+        c.wash(x-38,133,77,31,Black, 184);
+        for(int j=0;j<3;j++)child(x+j*22-22,161,231,j-2);
+        c.light(x-41,145,0xff9954);
+    }
+    if(id==34&&s>0){
+        int alpha=ir(clampf(s*.85f,0,1)*233);
+        for(int j=0;j<9;j++)hand(67+j*44,225+ir(12*std::sin(t*4+j)),j%2?1:-1,alpha);
+    }
+    if(id==39&&s>0){
+        child(389,218,ir(clampf(s,0,1)*225),-3);
+        c.glow(419,191,32,Blood,ir( 80*s));
+    }
+    if((id==11||id==28||id==29||id==26) && g.ring.life>0 && g.has(West)){
+        int ghost=clampi(ir(g.ring.x)+((g.ring.x>240)?-82:82),34,446);
+        child(ghost,215,ir(g.ring.life*216),4);
+    }
+}
 void beast(Canvas& c,const Game& g){
     if(!g.room().boss)return;
     int id=g.room().boss;
@@ -850,15 +958,34 @@ void beast(Canvas& c,const Game& g){
             c.line(x,116,u,h-15,0xb69774);c.line(u,h-15,u-28*s,h+31,0x2b2027);
             if(j%2==0)c.h(u-15,h,17,0x7f4333);
         }
-        c.oval(x,94,31,41,0x17101b);c.oval(x,91,27,38,0xaaa184);
-        for(int s:{-1,1}){
-            eye(c,x+s*11,86,6,0xb62427,dir,1);
-            c.line(x+s*12,92,x+s*16,114,0x533434);
-            c.line(x+s*21,73,x+s*7,80,0x392129);
+        // A folded funeral mask hangs below the steel walkway.
+        int cy=146+ir(std::sin(t*1.9f)*3);
+        for(int j=-5;j<=5;j++){
+            int u=x+j*7;
+            c.curve(u,54+std::abs(j)*4,u+j*3,99,x+j*4,cy-4,0x1c101d,195,2);
+            c.oval(u,57+std::abs(j)*4,2,3,0x835344);
         }
-        c.oval(x,112,8,12,0x0b0b16);teeth(c,x-6,104,4,3,1,0x895044);
-        c.v(x,58,41,0xd9bd8e);
-        c.oval(x,63,5,4,Red);
+        c.oval(x,cy,26,32,0x16101c);
+        for(int j=-29;j< 30;j++){
+            int w=ir(std::sqrt(1-sq(j/30.f))*23*(j>4?1-(j-4)*.009f:1.f));
+            for(int i=-w;i<=w;i++){
+                int q=std::abs(i)*4+std::max(0,j-15)*3;
+                Ink color=tint(0xcebd93,0x5d3434,q);
+                c.dot(x+i,cy+j,shift(color,int(mix((j+31)*86+i)%13)-6));
+            }
+        }
+        for(int s:{-1,1}){
+            eye(c,x+s*10,cy-6,6,0x742025,dir,.75f);
+            c.oval(x+s*10+dir,cy-6,1,2,0xff9542);
+            c.line(x+s*11,cy-1,x+s*13,cy+13,0x632432);
+            c.line(x+s*10,cy+1,x+s*12,cy+19,0x713536,142);
+            c.curve(x+s*19,cy-17,x+s*14,cy-22,x+s*4,cy-17,0x392129);
+            c.line(x+s*19,cy-6,x+s*21,cy+3,0xc99d7f);
+        }
+        c.oval(x,cy+14,6,11,0x270e1a);c.oval(x,cy+14,4,9,0x060410);
+        teeth(c,x-5,cy+6,4,3,1,0x9f6651);
+        c.v(x,cy-26,25,0xf8ce88);c.oval(x,cy-21,3,4,Red);
+        c.dot(x-1,cy-22,Gold);
     }else colossus(c,240+ir(std::sin(t*.74f)*9),174+ir(std::sin(t)*3),t,alive,false);
 }
 void attacks(Canvas& c,const Game& g){

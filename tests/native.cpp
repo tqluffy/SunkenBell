@@ -124,6 +124,13 @@ void windowSmoke(const fs::path& exe){
     Profile a{},b{};
     {
         Process p;p.open(game);
+        // Open the about card via real WM_LBUTTONDOWN, then use the keyboard.
+        // No copy is requested, so an existing clipboard stays untouched.
+        RECT rc{};GetClientRect(p.hwnd,&rc);
+        int x=110*rc.right/W,y=208*rc.bottom/H;
+        PostMessageW(p.hwnd,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(x,y));
+        PostMessageW(p.hwnd,WM_LBUTTONUP,0,MAKELPARAM(x,y));Sleep(121);
+        p.tap(VK_ESCAPE);p.tap(VK_DOWN);p.tap(VK_DOWN);
         p.tap(VK_RETURN,356);
         require(box.files.load(a)==LoadResult::Current&&a.runs[0].active,"Enter did not start story or save to portable path");
         p.tap(VK_ESCAPE,145); // dismiss prologue
@@ -132,7 +139,10 @@ void windowSmoke(const fs::path& exe){
         p.key(VK_SPACE,true);Sleep(767);p.key(VK_SPACE,false);Sleep(1107);
         p.key('D',false);Sleep(94);
         p.tap('J');p.tap('M');p.tap(VK_TAB);p.tap(VK_ESCAPE);
-        p.tap(VK_F11,210);p.tap(VK_F11,200);
+        p.tap(VK_F11,210);
+        require((GetWindowLongPtrW(p.hwnd,GWL_STYLE)&WS_POPUP)!=0,"Borderless style not set");
+        p.tap(VK_F11,200);
+        require((GetWindowLongPtrW(p.hwnd,GWL_STYLE)&WS_CAPTION)!=0,"Window caption not restored");
         p.report();p.close();
     }
     require(box.files.load(a)==LoadResult::Current,"Game did not save at shutdown");
@@ -146,7 +156,7 @@ void windowSmoke(const fs::path& exe){
     }
     require(box.files.load(b)==LoadResult::Current && b.runs[0].ticks>a.runs[0].ticks &&
         b.runs[0].rings>a.runs[0].rings && b.runs[0].room==a.runs[0].room,"Continue failed to restore checkpoint");
-    std::puts("Hidden Win32 launch, game input, map, journal, fullscreen, portable write, resume and shutdown OK.");
+    std::puts("Hidden Win32 launch, author menu, game input, map, journal, fullscreen, portable write, resume and shutdown OK.");
 }
 void audioSmoke(){
     Audio audio;Game g;

@@ -251,7 +251,5 @@ void Canvas::micro(int x,int y,const char* str,Ink color,Align side,int track,in
         x+=(length+track)*zoom;
     }
 }
-void Canvas::label(int x,int y,const wchar_t* str,Ink color,int size,Align side){
-    text(x+1,y+1,str,Black,size,side);text(x,y,str,color,size,side);
-}
+
 } // namespace tide
