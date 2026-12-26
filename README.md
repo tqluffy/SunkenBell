@@ -1,10 +1,14 @@
 # 沉铃　Sunken Bell
 
-一款离线的中文单人恐怖探索游戏。凌晨三点十七分，乔禾接到了来自海床的电话。她带着父亲的旧手铃回到沉没的雾汀镇。铃声能让水面浮出旧路，也能告诉黑暗里的东西她在哪里。
+**v0.1.1 · 简体中文 / English**　[中文游玩须知](docs/游玩须知.txt) · [English player guide](docs/PLAY-en.txt)
+
+On first launch the Windows display language selects Simplified Chinese for Chinese locales and English for all other languages. Use **Settings → Language** on the title or pause menu to switch at any time. Choose the first row and press Left, Right or Enter, or click it. The choice is saved independently of game progress.
+
+一款支持简体中文和英文的离线单人恐怖探索游戏。凌晨三点十七分，乔禾接到了来自海床的电话。她带着父亲的旧手铃回到沉没的雾汀镇。铃声能让水面浮出旧路，也能告诉黑暗里的东西她在哪里。
 
 ## 开始游玩
 
-在 Windows 10 或 11 的 x64 桌面上双击 `SunkenBell.exe`。发行程序内含所有关卡、美术和音效逻辑。界面使用系统中文字体，建议安装简体中文字体支持。程序可在没有音频设备时静音运行。
+在 Windows 10 或 11 的 x64 桌面上双击 `SunkenBell.exe`。发行程序内含所有关卡、美术和音效逻辑。中文界面使用系统中文字体，英文界面可独立使用。程序可在没有音频设备时静音运行。
 
 | 操作 | 键盘 | XInput 手柄 |
 | --- | --- | --- |
@@ -20,6 +24,8 @@
 | 确认、返回 | 回车、Esc | A、B |
 | 全屏 | F11 或 Alt 加回车 | 设置菜单 |
 
+从主菜单或暂停菜单进入 **游戏设置 → 语言 / Language**，按方向键左右、回车或直接点击第一行即可切换。首次运行按 Windows 当前用户的显示语言选择。中文显示语言（包括简体和繁体）默认为简体中文，其他语言默认为英文。切换后即时生效，游戏保留当前位置和进度。
+
 主菜单和作者页支持鼠标操作。点击作者页里的邮箱或网址会复制对应文字。详细操作、辅助模式和存档说明见[游玩须知](docs/游玩须知.txt)。
 
 ## 一次下潜能发现什么
@@ -33,6 +39,8 @@
 **以下链接包含谜底和结局信息。** [查看完整路线、收集位置及结局](docs/完整路线与结局.md)。
 
 ## 存档和启动选项
+
+语言偏好单独写入存档目录的 `language.txt`，值为 `zh` 或 `en`。没有偏好文件的 v0.1.0 老存档也会在首次启动新版时按 Windows 显示语言初始化。
 
 默认存档在 `%LOCALAPPDATA%\SunkenBell\`。主档为 `profile.sav`，上次成功写入的备份为 `profile.bak`。退出程序后复制整个目录即可迁移。一次开启一个使用同一存档的游戏进程。
 
@@ -71,6 +79,7 @@ cpack --config .build/native/CPackConfig.cmake -G ZIP -B .build/packages
 
 | 文件 | 用途 |
 | --- | --- |
+| `src/language.hpp` | 双语文本和设置页的选项顺序 |
 | `src/world.*` | 房间、平台、升降机、能力条件及潮号重排 |
 | `src/game.*` | 120 Hz 固定步长模拟、人物移动、遭遇战、交互、菜单与剧情状态 |
 | `src/story.*` | 对白、遗物、提示、结局与来信 |
@@ -84,16 +93,18 @@ cpack --config .build/native/CPackConfig.cmake -G ZIP -B .build/packages
 
 ## 验证
 
-[构建、回放与性能记录](docs/验证记录.md)给出了本机验证范围和测量条件。下面的命令可单独重复测试。
+[双语版验证记录](docs/双语版验证.md)说明了本次测试范围，另可查阅[原版性能记录](docs/验证记录.md)。下面的命令可单独重复测试。
 
 ```powershell
 .\.build\MinSizeRel\tide_tests.exe
 .\.build\MinSizeRel\tide_route.exe --verify
+.\.build\MinSizeRel\tide_route.exe --verify --english --east
 .\.build\MinSizeRel\tide_route.exe --verify --east --minimal
 .\.build\MinSizeRel\tide_route.exe --verify --seed 261226 --east
 .\.build\MinSizeRel\tide_check.exe --test
 .\.build\MinSizeRel\tide_check.exe --bench 240
-.\.build\MinSizeRel\tide_check.exe --gallery .tmp/gallery 2
+.\.build\MinSizeRel\tide_check.exe --gallery .tmp/gallery-zh 2 zh
+.\.build\MinSizeRel\tide_check.exe --gallery .tmp/gallery-en 2 en
 .\.build\MinSizeRel\tide_check.exe --audio
 pwsh -File scripts/build.ps1 -Configuration RelWithDebInfo -Asan
 ```
@@ -103,7 +114,7 @@ pwsh -File scripts/build.ps1 -Configuration RelWithDebInfo -Asan
 ```powershell
 pwsh -File scripts/build.ps1 -Configuration MinSizeRel -Target tide_capture
 New-Item -ItemType Directory -Path .tmp -Force
-.\.build\MinSizeRel\tide_route.exe --verify --save .tmp/story.run
+.\.build\MinSizeRel\tide_route.exe --verify --english --save .tmp/story.run
 .\.build\MinSizeRel\tide_capture.exe --preview .tmp/story.run .tmp/preview
 ffmpeg -f rawvideo -pixel_format bgr0 -framerate 60 -video_size 480x270 -i .tmp/preview/frames.bgr0 -f s16le -ar 32000 -ac 2 -i .tmp/preview/sound.s16le -vf "scale=1440:810:flags=neighbor,format=yuv420p" -c:v libx264 -crf 18 -c:a aac -ar 48000 -movflags +faststart -shortest .tmp/preview.mp4
 ```
