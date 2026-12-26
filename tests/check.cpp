@@ -10,6 +10,9 @@
 #include <string>
 #include <iostream>
 
+void nativeFiles();
+void windowSmoke(const std::filesystem::path& exe);
+void audioSmoke();
 using namespace tide;
 namespace fs=std::filesystem;
 namespace {
@@ -112,7 +115,9 @@ void bench(Renderer& r,Game& g,int frames){
 void help(){
     std::puts("tide_check - native renderer verification tools\n"
         "  -h, --help          Show usage\n"
-        "  --test              Run display-independent Windows tests\n"
+        "  --test              Check the renderer, keyboard, save and recovery\n"
+        "  --window EXE        Exercise a hidden, isolated copy of the actual game\n"
+        "  --audio             Verify waveOut playback with silent samples\n"
         "  --bench [N]         Benchmark N frames per scene (default 90, up to 1000)\n"
         "  --gallery DIR [Z]   Write PNG game captures to DIR with integer scaling Z (1 to 6)\n"
         "Examples: tide_check --test | tide_check --gallery .tmp/pics 2\n"
@@ -134,8 +139,13 @@ int main(int argc,char** argv){
             if(frames<1||frames>1000){help();return 2;}
             bench(*r,*g,frames);
         }else if(cmd=="--test"&&argc==2){
+            nativeFiles();
             bench(*r,*g,3);
             if(measure(L"沉铃")<=0)return 1;
+        }else if(cmd=="--window"&&argc==3){
+            windowSmoke(fs::path(argv[2]));
+        }else if(cmd=="--audio"&&argc==2){
+            audioSmoke();
         }else{help();return 2;}
     }catch(const std::exception& ex){std::fprintf(stderr,"%s\n",ex.what());return 1;}
     return 0;
