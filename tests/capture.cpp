@@ -118,6 +118,10 @@ struct Reel {
         game.tick({Use, Use});
         if (game.mode != Mode::About)
             throw std::runtime_error("About screen not reached");
+        game.tick({Up, Up});
+        game.tick({});
+        if (game.cursor != 2)
+            throw std::runtime_error("GitHub row not selected");
         linger(game, 175);
         game.tick({Back, Back});
         game.tick({});

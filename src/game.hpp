@@ -90,7 +90,27 @@ struct Particle {
 inline constexpr wchar_t Creator[] = L"风风风风风子";
 inline constexpr wchar_t ContactMail[] = L"support@zhtianqi.cn";
 inline constexpr wchar_t ContactWeb[] = L"https://zhtianqi.cn";
-inline constexpr const wchar_t* Contacts[] = {ContactMail, ContactWeb};
+inline constexpr wchar_t ContactGitHub[] = L"https://github.com/tqluffy/SunkenBell";
+struct Contact {
+    Text label;
+    const wchar_t* value;
+    Text copied;
+};
+inline constexpr Contact Contacts[] = {
+    {{L"邮箱", L"Email"}, ContactMail, {L"已复制邮箱地址", L"Email address copied"}},
+    {{L"网页", L"Web"}, ContactWeb, {L"已复制网址", L"Web address copied"}},
+    {{L"GitHub", L"GitHub"}, ContactGitHub, {L"已复制 GitHub 仓库地址", L"GitHub repository URL copied"}},
+};
+// Drawing and pointer handling use the same contact rows in both languages.
+namespace contact {
+constexpr int Count = int(std::size(Contacts));
+constexpr int Left = 56, Width = 368, Top = 114, Height = 24, StepY = 27;
+constexpr int LabelX = 68, ValueX = 129, CopyX = 401, ValueWidth = CopyX - ValueX - 8;
+constexpr int rowY(int index) {
+    return Top + index * StepY;
+}
+} // namespace contact
+
 struct Settings {
     int32_t volume = 7, brightness = 2, assist = 0, shake = 1, clock = 0, fps120 = 0, fullscreen = 0;
 };
@@ -174,6 +194,11 @@ struct Game {
     unsigned particleIndex = 0;
     List<Sound, 24> sounds;
 
+    const wchar_t* requestedContact() const {
+        return mode == Mode::About && copyRequest >= 0 && copyRequest < contact::Count
+                   ? Contacts[copyRequest].value
+                   : nullptr;
+    }
     Run& run() { return data.runs[slot]; }
     const Run& run() const { return data.runs[slot]; }
     const Room& room() const { return world[run().room]; }

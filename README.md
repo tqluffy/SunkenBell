@@ -1,6 +1,6 @@
 # 沉铃　Sunken Bell
 
-**[下载 Windows 版 · Download for Windows x64](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SunkenBell-v0.1.1-win64.zip)**　·　[发行页 / Release](https://github.com/tqluffy/SunkenBell/releases/tag/v0.1.1)　·　[55 秒实机演示 / Gameplay](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SunkenBell-English.mp4)
+**[下载 Windows 版 · Download for Windows x64](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SunkenBell-v0.1.2-win64.zip)**　·　[发行页 / Release](https://github.com/tqluffy/SunkenBell/releases/tag/v0.1.2)　·　[55 秒实机演示 / Gameplay](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SunkenBell-English.mp4)
 
 ![沉铃标题画面。潜水员在海边仰望一口睁着眼睛的巨大铜钟。](docs/screenshots/title.png)
 
@@ -8,13 +8,13 @@
 
 Seventeen years after Wuting sank, Qiao He gets a call from her childhood home. She dives back down with her father's handbell. Ring it to reveal a path across the water. Whatever lives in the dark can hear it too.
 
-**v0.1.1 · 简体中文 / English · Windows x64 · 430.5 KiB EXE**
+**v0.1.2 · 简体中文 / English · Windows x64 · 431 KiB EXE**
 
-下载上方 ZIP，解压后运行 `SunkenBell.exe`。游戏支持离线单人游玩，无需安装。也可[只下载可执行文件](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SunkenBell.exe)。
+下载上方 ZIP，解压后运行 `SunkenBell.exe`。游戏支持离线单人游玩，无需安装。也可[只下载可执行文件](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SunkenBell.exe)。
 
 Extract the ZIP and run `SunkenBell.exe`. Play offline with a keyboard or XInput controller. Choose **New Story** to begin. Use **Settings → Language** from the title or pause menu to switch languages at any time. The game remembers your choice.
 
-[中文游玩须知](docs/游玩须知.txt)　·　[English player guide](docs/PLAY-en.txt)　·　[SHA-256](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SHA256SUMS.txt)
+[中文游玩须知](docs/游玩须知.txt)　·　[English player guide](docs/PLAY-en.txt)　·　[SHA-256](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SHA256SUMS.txt)
 
 ## 游戏画面 / Screenshots
 
@@ -44,7 +44,7 @@ Extract the ZIP and run `SunkenBell.exe`. Play offline with a keyboard or XInput
 
 从主菜单或暂停菜单进入 **游戏设置 → 语言 / Language**，按方向键左右、回车或直接点击第一行即可切换。首次运行按 Windows 当前用户的显示语言选择。中文显示语言（包括简体和繁体）默认为简体中文，其他语言默认为英文。切换后即时生效，游戏保留当前位置和进度。
 
-主菜单和作者页支持鼠标操作。点击作者页里的邮箱或网址会复制对应文字。详细操作、辅助模式和存档说明见[游玩须知](docs/游玩须知.txt)。
+主菜单和作者页支持鼠标操作。在“关于作者”中可以点击邮箱、网页或 GitHub 仓库地址，也可以选中一行后按回车或手柄 A 键复制。详细操作、辅助模式和存档说明见[游玩须知](docs/游玩须知.txt)。
 
 ## 一次下潜能发现什么
 
@@ -111,7 +111,7 @@ cpack --config .build/native/CPackConfig.cmake -G ZIP -B .build/packages
 
 ## 验证
 
-[双语版验证记录](docs/双语版验证.md)说明了本次测试范围，另可查阅[原版性能记录](docs/验证记录.md)。下面的命令可单独重复测试。
+验证覆盖主流程、双语排版、作者页三行地址的输入与复制请求。历史版本的测量条件见[双语版验证记录](docs/双语版验证.md)和[原版性能记录](docs/验证记录.md)。下面的命令可单独重复测试。
 
 ```powershell
 .\.build\MinSizeRel\tide_tests.exe
@@ -141,4 +141,8 @@ ffmpeg -f rawvideo -pixel_format bgr0 -framerate 60 -video_size 480x270 -i .tmp/
 
 **风风风风风子**
 
-[support@zhtianqi.cn](mailto:support@zhtianqi.cn) · [https://zhtianqi.cn](https://zhtianqi.cn)
+[support@zhtianqi.cn](mailto:support@zhtianqi.cn) · [https://zhtianqi.cn](https://zhtianqi.cn) · [GitHub](https://github.com/tqluffy/SunkenBell)
+
+In **About**, click the email, website or GitHub address to copy it. You can also highlight a row and press Enter or A on a controller.
+
+![作者页中的 GitHub 仓库地址 / Copy the repository URL from About](docs/screenshots/about.png)

@@ -125,6 +125,11 @@ void gallery(Renderer& r, Game& g, const fs::path& root, int zoom) {
     save(L"author.png");
     g.cursor = 1;
     save(L"author-web.png");
+    g.cursor = 2;
+    save(L"author-github.png");
+    g.copyStatus = 1;
+    save(L"author-github-copied.png");
+    g.copyStatus = 0;
     g.start(0, 0);
     g.travel = 0;
     save(L"opening.png");
@@ -254,8 +259,15 @@ void layout(Renderer& r, Game& g) {
     for (auto kind : {Object::Home, Object::Boot, Object::Lung, Object::Stamp, Object::Lever})
         for (int count : {1, 2, 12})
             check(foundStory(kind, 0, count));
-    if (measure(ContactMail, 16) > 215 || measure(ContactWeb, 16) > 215 || measure(Creator, 24, 2) > 216)
-        throw std::runtime_error("Contact card overflow");
+    for (const auto& entry : Contacts) {
+        if (measure(entry.value, 14) > contact::ValueWidth ||
+            measure(g.tr(entry.label), 14, 1) > contact::ValueX - contact::LabelX - 6 ||
+            measure(g.tr(entry.copied), 12) > contact::Width)
+            throw std::runtime_error("Contact row overflow");
+    }
+    if (measure(Creator, 24, 2) > 216)
+        throw std::runtime_error("Creator name overflow");
+    std::printf("About: repository URL uses %d/%d px.\n", measure(ContactGitHub, 14), contact::ValueWidth);
     g.init({}, 261226, 55);
     g.start(1, 261226);
     for (int bells = 1; bells <= 3; ++bells) {

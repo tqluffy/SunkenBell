@@ -440,8 +440,8 @@ struct Window {
             SetWindowTextW(hwnd, game.tr(WindowName));
             game.languageSaveFailed = !files.saveLanguage(game.language);
         }
-        if (game.mode == Mode::About && game.copyRequest >= 0 && game.copyRequest < 2) {
-            game.copyStatus = copyText(hwnd, Contacts[game.copyRequest]) ? 1 : -1;
+        if (auto value = game.requestedContact()) {
+            game.copyStatus = copyText(hwnd, value) ? 1 : -1;
             game.copyRequest = -1;
         }
         if (fullscreen != bool(game.options().fullscreen))

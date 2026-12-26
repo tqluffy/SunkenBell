@@ -313,10 +313,37 @@ void controls() {
     CHECK(g.mode == Mode::About && g.copyRequest == -1 && !g.isPlayView());
     CHECK(std::wcscmp(Creator, L"风风风风风子") == 0);
     tap(g, Use);
-    CHECK(g.copyRequest == 0 && std::wcscmp(Contacts[0], L"support@zhtianqi.cn") == 0);
+    CHECK(g.copyRequest == 0 && std::wcscmp(g.requestedContact(), L"support@zhtianqi.cn") == 0);
     tap(g, Down);
     tap(g, Use);
-    CHECK(g.copyRequest == 1 && std::wcscmp(Contacts[1], L"https://zhtianqi.cn") == 0);
+    CHECK(g.copyRequest == 1 && std::wcscmp(g.requestedContact(), L"https://zhtianqi.cn") == 0);
+    const wchar_t* repo = L"https://github.com/tqluffy/SunkenBell";
+    tap(g, Down);
+    tap(g, Use);
+    CHECK(g.copyRequest == 2 && g.requestedContact() && std::wcscmp(g.requestedContact(), repo) == 0);
+    tap(g, Down);
+    CHECK(g.cursor == 0);
+    tap(g, Up);
+    CHECK(g.cursor == 2);
+    for (Language language : {Language::Chinese, Language::English}) {
+        g.language = language;
+        g.copyRequest = -1;
+        CHECK(g.pointer(130, 179, false) == 0 && g.cursor == 2 && !g.requestedContact());
+        CHECK(g.pointer(80, 166, true) == 0);
+        CHECK(g.pointer(80, 192, true) == 0);
+        for (int x : {68, 170, 402}) {
+            tap(g, g.pointer(x, 179, true));
+            CHECK(g.cursor == 2 && g.requestedContact() && std::wcscmp(g.requestedContact(), repo) == 0);
+        }
+        g.copyStatus = 1;
+        tap(g, Right);
+        CHECK(g.cursor == 0 && !g.copyStatus);
+        tap(g, Left);
+        tap(g, Jump); // Gamepad A / Space
+        CHECK(g.cursor == 2 && g.requestedContact() && std::wcscmp(g.requestedContact(), repo) == 0);
+    }
+    g.copyRequest = contact::Count;
+    CHECK(!g.requestedContact());
     tap(g, Back);
     CHECK(g.mode == Mode::Title && g.cursor == 5 && g.copyRequest == -1);
     tap(g, Down);

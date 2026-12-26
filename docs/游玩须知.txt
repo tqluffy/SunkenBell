@@ -1,5 +1,5 @@
 沉铃  /  SUNKEN BELL
-Windows x64  ·  v0.1.1
+Windows x64  ·  v0.1.2
 
 雾汀沉进海里十七年了。凌晨三点十七分，乔禾接到一通电话。
 来电号码，是她小时候的家。
@@ -73,6 +73,8 @@ SunkenBell.exe --help 会显示完整启动选项。
 风风风风风子
 support@zhtianqi.cn
 https://zhtianqi.cn
+https://github.com/tqluffy/SunkenBell
 
-主菜单选择“关于作者”，可点击或选中后按回车复制邮箱和网址。
+主菜单选择“关于作者”，可以点击邮箱、网页或 GitHub 仓库地址复制。
+也可以选中对应行后按回车，或按手柄 A 键。
 游戏不会主动联网，也不会在你浏览作者页时自动打开网页或邮件软件。

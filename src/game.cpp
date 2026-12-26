@@ -458,13 +458,11 @@ uint32_t Game::pointer(int x, int y, bool click) {
         }
         break;
     case Mode::About:
-        if (inside(79, 124, 321, 27)) {
-            hover(0);
-            return select;
-        }
-        if (inside(79, 156, 321, 27)) {
-            hover(1);
-            return select;
+        for (int i = 0; i < contact::Count; ++i) {
+            if (inside(contact::Left, contact::rowY(i), contact::Width, contact::Height)) {
+                hover(i);
+                return select;
+            }
         }
         if (click && inside(277, 229, 108, 25))
             return Back;
@@ -629,7 +627,7 @@ void Game::menu(Input in) {
         break;
     case Mode::About:
         if (dy || dx) {
-            progress(dy ? dy : dx, 2);
+            progress(dy ? dy : dx, contact::Count);
             copyStatus = 0;
         }
         if (cancel) {

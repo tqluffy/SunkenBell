@@ -194,15 +194,32 @@ void nativeFiles() {
         "Portable save schema (%llu bytes): two slots, 64-bit fields, rotation, corruption and recovery OK.\n",
         static_cast<unsigned long long>(size));
 }
-// Use an actual pre-localisation binary for an optional migration test.
+// Test upgrades both from a pre-localisation release and from a bilingual one.
 // Only an isolated portable game directory is touched.
 void upgradeSmoke(const fs::path& prior, const fs::path& current) {
     Sandbox box;
     auto game = box.root / L"SunkenBell.exe";
     fs::copy_file(prior, game);
+    const auto system = languageForWindowsUI(GetUserDefaultUILanguage());
+    Language expected = system;
+    bool bilingual = false;
     {
         Process p;
         p.open(game);
+        Language priorLanguage{};
+        bilingual = box.files.readLanguage(priorLanguage);
+        if (bilingual) {
+            require(priorLanguage == system, "Fresh installation did not follow Windows");
+            expected = system == Language::Chinese ? Language::English : Language::Chinese;
+            for (int i = 0; i < 3; ++i)
+                p.tap(VK_DOWN);
+            p.tap(VK_RETURN);
+            p.tap(VK_RIGHT);
+            p.expectLanguage(box.files, expected);
+            p.tap(VK_ESCAPE);
+            for (int i = 0; i < 3; ++i)
+                p.tap(VK_UP);
+        }
         p.tap(VK_RETURN, 400);
         p.tap(VK_ESCAPE, 160);
         p.tap('J');
@@ -211,9 +228,9 @@ void upgradeSmoke(const fs::path& prior, const fs::path& current) {
     Profile before, after;
     require(box.files.load(before) == LoadResult::Current && before.runs[0].rings == 1,
             "Legacy profile unreadable");
-    const auto expected = languageForWindowsUI(GetUserDefaultUILanguage());
-    Language language;
-    require(!box.files.readLanguage(language), "Expected a legacy save without a language preference");
+    Language saved{};
+    require(box.files.readLanguage(saved) == bilingual && (!bilingual || saved == expected),
+            "Previous release did not leave the expected language state");
     fs::copy_file(current, game, fs::copy_options::overwrite_existing);
     {
         Process p;
@@ -226,7 +243,8 @@ void upgradeSmoke(const fs::path& prior, const fs::path& current) {
     require(box.files.load(after) == LoadResult::Current && after.runs[0].rings == 2 &&
                 after.runs[0].ticks > before.runs[0].ticks && after.runs[0].room == before.runs[0].room,
             "Upgrading changed the checkpoint");
-    std::puts("Read a pre-language save, applied the Windows default, continued and saved successfully.");
+    std::puts(bilingual ? "Upgrade preserved the non-default language and progress."
+                        : "Upgrade applied the Windows default and preserved legacy progress.");
 }
 void windowSmoke(const fs::path& exe) {
     Sandbox box;

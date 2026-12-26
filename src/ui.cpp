@@ -189,7 +189,7 @@ void Renderer::menu(const Game& g) {
             c.text(active ? 91 : 86, y - (g.english() ? 1 : 0), g.tr(choices[i]), text, 14, L,
                    g.english() ? 1 : 3);
         }
-        c.micro(17, 254, "V0.1.1", 0x62777a);
+        c.micro(17, 254, "V0.1.2", 0x62777a);
         c.micro(460, 254, "03 : 17", 0x76a099, R, 2);
         c.text(g.english() ? 69 : 78, 246,
                g.pad ? g.tr(L"十字键  选择     A  确定", L"D-pad  Select     A  Confirm")
@@ -201,20 +201,20 @@ void Renderer::menu(const Game& g) {
         // A return-address slip with a perforated stamp and a round postmark.
         fog(c, 135);
         constexpr Ink paper = 0xe2c798, ink = 0x241d24, sepia = 0x7e5039, redInk = 0xa13927;
-        c.wash(61, 34, 366, 191, Black, 176);
-        c.grad(56, 29, 368, 190, 0xedd9ad, 0xc8a776);
-        c.rect(61, 34, 358, 180, paper);
-        c.box(63, 36, 354, 176, 0xaa8555);
-        for (int i = 0; i < 33; i++) {
-            int x = 62 + i * 11;
-            c.line(x, 29, x + 3, 31, (i % 2) ? redInk : 0x355052);
-            c.line(x, 216, x + 3, 218, (i % 2) ? redInk : 0x355052);
+        c.wash(45, 26, 399, 209, Black, 176);
+        c.grad(40, 21, 400, 208, 0xedd9ad, 0xc8a776);
+        c.rect(45, 26, 390, 198, paper);
+        c.box(47, 28, 386, 194, 0xaa8555);
+        for (int i = 0; i < 36; i++) {
+            int x = 46 + i * 11;
+            c.line(x, 21, x + 3, 23, (i % 2) ? redInk : 0x355052);
+            c.line(x, 226, x + 3, 228, (i % 2) ? redInk : 0x355052);
         }
         Dice rng{22822};
-        c.speck(57, 29, 366, 189, 6, rng);
-        c.text(84, 51, g.tr(L"关于作者", L"About"), redInk, 14, L, 2);
-        c.micro(g.english() ? 158 : 164, 56, "/   RETURN ADDRESS", sepia, L, 1);
-        c.text(81, 76, Creator, ink, 24, L, 2);
+        c.speck(41, 21, 398, 207, 6, rng);
+        c.text(66, 44, g.tr(L"关于作者", L"About"), redInk, 14, L, 2);
+        c.micro(g.english() ? 140 : 146, 49, "/   RETURN ADDRESS", sepia, L, 1);
+        c.text(63, 68, Creator, ink, 24, L, 2);
         c.rect(349, 47, 45, 52, redInk);
         c.box(352, 50, 39, 46, paper);
         for (int i = 0; i < 9; i++) {
@@ -236,30 +236,33 @@ void Renderer::menu(const Game& g) {
             c.micro(328, 85, "WT", 0x76372b, C, 2);
         else
             c.text(328, 81, L"雾汀", 0x76372b, 12, C);
-        rule(c, 81, 114, 318, 0x9d764a);
-        for (int i = 0; i < 2; i++) {
-            int top = 126 + 32 * i;
+        rule(c, 61, 108, 358, 0x9d764a);
+        for (int i = 0; i < contact::Count; i++) {
+            const auto& entry = Contacts[i];
+            int top = contact::rowY(i);
             bool on = g.cursor == i;
-            Ink col = on ? Pearl : ink;
             if (on) {
-                c.rect(79, top - 2, 321, 27, 0x263b3f);
-                c.h(79, top - 2, 3, redInk);
+                c.rect(contact::Left, top, contact::Width, contact::Height, 0x263b3f);
+                c.v(contact::Left, top, contact::Height, redInk);
+                c.v(contact::Left + 1, top, contact::Height, redInk);
             }
-            c.text(93, top + 3, i ? g.tr(L"网页", L"Web") : g.tr(L"邮箱", L"Email"), on ? Gold : sepia, 14, L, 2);
-            c.text(154, top + 1, Contacts[i], col, 16);
+            c.text(contact::LabelX, top + 4, g.tr(entry.label), on ? Gold : sepia, 14, L, 1);
+            int size = 14;
+            while (size > 11 && measure(entry.value, size) > contact::ValueWidth)
+                --size;
+            c.text(contact::ValueX, top + 4 + (14 - size) / 2, entry.value, on ? Pearl : ink, size);
             if (on) {
-                c.box(375, top + 5, 8, 9, Dim);
-                c.rect(378, top + 8, 8, 9, 0x263b3f);
-                c.box(378, top + 8, 8, 9, Gold);
+                c.box(contact::CopyX, top + 6, 8, 9, Dim);
+                c.rect(contact::CopyX + 3, top + 9, 8, 9, 0x263b3f);
+                c.box(contact::CopyX + 3, top + 9, 8, 9, Gold);
             }
         }
         if (g.copyStatus && g.modeTime < 2.2f) {
             const wchar_t* state = g.copyStatus < 0 ? g.tr(L"剪贴板正忙，请重试", L"Clipboard busy. Try again.")
-                                   : g.cursor       ? g.tr(L"已复制网址", L"Web address copied")
-                                                    : g.tr(L"已复制邮箱地址", L"Email address copied");
-            c.text(240, 193, state, redInk, 12, C);
+                                                    : g.tr(Contacts[g.cursor].copied);
+            c.text(240, 200, state, redInk, 12, C);
         } else
-            c.micro(240, 197, "WUTING    /    SUNKEN BELL", sepia, C, 2);
+            c.micro(240, 205, "WUTING    /    SUNKEN BELL", sepia, C, 2);
         c.text(240, 237,
                g.pad ? g.tr(L"方向键  选择      A  复制      B  返回", L"D-pad  Choose      A  Copy      B  Back")
                      : g.tr(L"点击或回车复制           Esc  返回", L"Click or press Enter to copy      Esc  Back"),

@@ -1,5 +1,5 @@
 SUNKEN BELL
-Windows x64  /  v0.1.1
+Windows x64  /  v0.1.2
 
 Wuting sank seventeen years ago. At 3:17 one morning a call reaches
 Qiao He. She recognises the number. It belongs to her childhood home.
@@ -78,6 +78,8 @@ ABOUT
 风风风风风子
 support@zhtianqi.cn
 https://zhtianqi.cn
+https://github.com/tqluffy/SunkenBell
 
-On the About screen, click an address or highlight it and press Enter to
-copy it. The game does not open websites or send messages.
+On the About screen, click the email, website or GitHub address to
+copy it. You can also select a row and press Enter or A on a controller.
+The game does not open websites or send messages.
