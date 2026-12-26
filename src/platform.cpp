@@ -160,28 +160,74 @@ bool Storage::readLanguage(Language& language) const {
     return true;
 }
 
-bool Storage::saveLanguage(Language language) const {
+namespace {
+bool writePreference(const std::wstring& dir, const wchar_t* name, const void* data, DWORD length) {
     if (dir.empty())
         return false;
     if (!CreateDirectoryW(dir.c_str(), nullptr) && GetLastError() != ERROR_ALREADY_EXISTS)
         return false;
-    const auto temp = dir + L"\\language-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
+    const auto path = dir + L"\\" + name;
+    const auto temp = path + L"-" + std::to_wstring(GetCurrentProcessId()) + L".tmp";
     HANDLE file =
         CreateFileW(temp.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (file == INVALID_HANDLE_VALUE)
         return false;
-    const char* code = language == Language::Chinese ? "zh" : "en";
     DWORD count = 0;
-    bool ok = WriteFile(file, code, 2, &count, nullptr) && count == 2 && FlushFileBuffers(file);
+    bool ok = WriteFile(file, data, length, &count, nullptr) && count == length && FlushFileBuffers(file);
     CloseHandle(file);
     if (ok)
-        ok = MoveFileExW(temp.c_str(), (dir + L"\\language.txt").c_str(),
-                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
+        ok = MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != FALSE;
     if (!ok)
         DeleteFileW(temp.c_str());
     return ok;
 }
-
+} // namespace
+bool Storage::saveLanguage(Language language) const {
+    return writePreference(dir, L"language.txt", language == Language::Chinese ? "zh" : "en", 2);
+}
+bool Storage::saveControls(const bind::Layout& layout) const {
+    if (!layout.valid())
+        return false;
+    Bytes b;
+    uint32_t schema = 0x314b4253; // SBK1
+    b.field(schema);
+    for (auto& row : layout.keys)
+        for (auto code : row)
+            b.bytes[b.at++] = code;
+    uint32_t sum = b.checksum();
+    b.field(sum);
+    return writePreference(dir, L"controls.dat", b.bytes, DWORD(b.at));
+}
+bool Storage::readControls(bind::Layout& layout) const {
+    if (dir.empty())
+        return false;
+    auto path = dir + L"\\controls.dat";
+    HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (file == INVALID_HANDLE_VALUE)
+        return false;
+    Bytes b;
+    DWORD count = 0;
+    bool ok = ReadFile(file, b.bytes, sizeof b.bytes, &count, nullptr) != FALSE;
+    CloseHandle(file);
+    if (!ok || count != 8 + sizeof(layout.keys))
+        return false;
+    b.reading = true;
+    uint32_t tag = 0, stored = 0;
+    b.field(tag);
+    if (tag != 0x314b4253)
+        return false;
+    bind::Layout parsed;
+    for (auto& row : parsed.keys)
+        for (auto& code : row)
+            code = b.bytes[b.at++];
+    auto sum = b.checksum();
+    b.field(stored);
+    if (sum != stored || !parsed.valid())
+        return false;
+    layout = parsed;
+    return true;
+}
 bool Storage::configure(bool portable) {
     if (portable) {
         wchar_t path[32768]{};
@@ -451,9 +497,9 @@ void Controller::reset() {
     active = -1;
     scan = 0;
 }
-void Controller::poll(Input& in, Game& g) {
+bool Controller::poll(Input& in, Game& g) {
     if (!state)
-        return;
+        return false;
     using GetState = DWORD(WINAPI*)(DWORD, XINPUT_STATE*);
     GetState query = nullptr;
     static_assert(sizeof(query) == sizeof(state));
@@ -462,7 +508,7 @@ void Controller::poll(Input& in, Game& g) {
     if (active < 0) {
         uint64_t now = GetTickCount64();
         if (now < scan)
-            return;
+            return false;
         scan = now + 1500;
         for (int i = 0; i < 4; i++)
             if (query(i, &s) == ERROR_SUCCESS) {
@@ -470,51 +516,64 @@ void Controller::poll(Input& in, Game& g) {
                 break;
             }
         if (active < 0)
-            return;
+            return false;
     } else if (query(active, &s) != ERROR_SUCCESS) {
         reset();
         g.pad = false;
-        return;
+        return false;
     }
     auto& pad = s.Gamepad;
-    uint32_t mask = 0;
-    auto button = [&](unsigned b, Key k) {
-        if (pad.wButtons & b)
-            mask |= k;
-    };
-    button(XINPUT_GAMEPAD_DPAD_LEFT, Left);
-    button(XINPUT_GAMEPAD_DPAD_RIGHT, Right);
-    button(XINPUT_GAMEPAD_DPAD_UP, Up);
-    button(XINPUT_GAMEPAD_DPAD_DOWN, Down);
-    button(XINPUT_GAMEPAD_A, Jump);
-    button(XINPUT_GAMEPAD_B, Use);
-    button(XINPUT_GAMEPAD_X, Ring);
-    button(XINPUT_GAMEPAD_Y, Dash);
-    button(XINPUT_GAMEPAD_START, Back);
-    button(XINPUT_GAMEPAD_BACK, MapKey);
-    button(XINPUT_GAMEPAD_RIGHT_SHOULDER, BookKey);
-    button(XINPUT_GAMEPAD_LEFT_SHOULDER, Retry);
-    if (pad.sThumbLX > 14400)
-        mask |= Right;
-    if (pad.sThumbLX < -14400)
-        mask |= Left;
-    if (pad.sThumbLY > 17500)
-        mask |= Up;
-    if (pad.sThumbLY < -17500)
-        mask |= Down;
+    unsigned raw = pad.wButtons;
+    if (pad.bLeftTrigger > 100)
+        raw |= 1u << 10;
     if (pad.bRightTrigger > 100)
-        mask |= Dash;
-    uint32_t edge = mask & ~before;
-    before = mask;
-    if (edge)
+        raw |= 1u << 11;
+    uint32_t stick = 0;
+    if (pad.sThumbLX > 14400)
+        stick |= Right;
+    if (pad.sThumbLX < -14400)
+        stick |= Left;
+    if (pad.sThumbLY > 17500)
+        stick |= Up;
+    if (pad.sThumbLY < -17500)
+        stick |= Down;
+    return process(in, g, raw, stick);
+}
+
+bool Controller::process(Input& in, Game& g, unsigned raw, uint32_t stick) {
+    const auto physical = raw | (stick << 16);
+    const unsigned pressed = physical & ~before;
+    before = physical;
+    if (pressed)
         g.pad = true;
-    if (g.mode != Mode::Playing) {
-        if (mask & Use)
-            mask = (mask & ~Use) | Back;
-        if (edge & Use)
-            edge = (edge & ~Use) | Back;
+    if (g.mode == Mode::Bindings && g.editor.waiting) {
+        for (int i = 0; i < 16; i++)
+            if (pressed & (1u << i)) {
+                g.captureButton(i + 1, true);
+                break;
+            }
+        return pressed != 0;
+    }
+    uint32_t mask = stick, edge = pressed >> 16;
+    static constexpr uint32_t menuButtons[] = {Up,    Down,    Left, Right, Back, MapKey, 0,    0,
+                                               Retry, BookKey, 0,    Dash,  Jump, Back,   Ring, Dash};
+    for (unsigned i = 0; i < 16; i++) {
+        if (!(raw & (1u << i)))
+            continue;
+        unsigned action = menuButtons[i];
+        if (g.mode == Mode::Playing) {
+            action = g.bindings.lookup(i + 1, true);
+            if (i == 11 && !action && g.bindings.lookup(16, true) == Dash)
+                action = Dash;
+        }
+        if (!action && g.closesOverlay(g.bindings.lookup(i + 1, true)))
+            action = Back;
+        mask |= action;
+        if (pressed & (1u << i))
+            edge |= action;
     }
     in.held |= mask;
     in.pressed |= edge;
+    return pressed != 0;
 }
 } // namespace tide

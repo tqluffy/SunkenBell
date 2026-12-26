@@ -1,6 +1,6 @@
 # 沉铃　Sunken Bell
 
-**[下载 Windows 版 · Download for Windows x64](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SunkenBell-v0.1.2-win64.zip)**　·　[发行页 / Release](https://github.com/tqluffy/SunkenBell/releases/tag/v0.1.2)　·　[55 秒实机演示 / Gameplay](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SunkenBell-English.mp4)
+**[下载 Windows 版 · Download for Windows x64](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.3/SunkenBell-v0.1.3-win64.zip)**　·　[发行页 / Release](https://github.com/tqluffy/SunkenBell/releases/tag/v0.1.3)　·　[60 秒实机演示 / Gameplay](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.3/SunkenBell-English.mp4)
 
 ![沉铃标题画面。潜水员在海边仰望一口睁着眼睛的巨大铜钟。](docs/screenshots/title.png)
 
@@ -8,13 +8,13 @@
 
 Seventeen years after Wuting sank, Qiao He gets a call from her childhood home. She dives back down with her father's handbell. Ring it to reveal a path across the water. Whatever lives in the dark can hear it too.
 
-**v0.1.2 · 简体中文 / English · Windows x64 · 431 KiB EXE**
+**v0.1.3 · 简体中文 / English · Windows x64 · 446 KiB EXE**
 
-下载上方 ZIP，解压后运行 `SunkenBell.exe`。游戏支持离线单人游玩，无需安装。也可[只下载可执行文件](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SunkenBell.exe)。
+下载上方 ZIP，解压后运行 `SunkenBell.exe`。游戏支持离线单人游玩，无需安装。也可[只下载可执行文件](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.3/SunkenBell.exe)。
 
 Extract the ZIP and run `SunkenBell.exe`. Play offline with a keyboard or XInput controller. Choose **New Story** to begin. Use **Settings → Language** from the title or pause menu to switch languages at any time. The game remembers your choice.
 
-[中文游玩须知](docs/游玩须知.txt)　·　[English player guide](docs/PLAY-en.txt)　·　[SHA-256](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.2/SHA256SUMS.txt)
+[中文游玩须知](docs/游玩须知.txt)　·　[English player guide](docs/PLAY-en.txt)　·　[SHA-256](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.3/SHA256SUMS.txt)
 
 ## 游戏画面 / Screenshots
 
@@ -27,6 +27,18 @@ Extract the ZIP and run `SunkenBell.exe`. Play offline with a keyboard or XInput
 ## 开始游玩
 
 在 Windows 10 或 11 的 x64 桌面上双击 `SunkenBell.exe`。发行程序内含所有关卡、美术和音效逻辑。中文界面使用系统中文字体，英文界面可独立使用。程序可在没有音频设备时静音运行。
+
+### 自定义按键 / Controls
+
+移动或点击鼠标时显示黄铜指针。切回键盘或手柄时隐藏，游玩时静置三秒也会收起。
+
+从主菜单或暂停菜单打开 **游戏设置 → 按键绑定**。点选要修改的格子或按回车，再按新键。主键和备用键支持键盘及五个鼠标键，手柄列支持 XInput 按钮和扳机。出现冲突时，再按同一键确认交换。按 Esc 可取消，Delete 可清除备用键。菜单导航保留固定按键。设置保存在存档目录的 `controls.dat` 文件中。
+
+Choose **Settings → Controls** to rebind gameplay actions. Select a cell and press a key, mouse button or gamepad button. Repeat an occupied input to confirm the swap. The brass pointer appears on mouse movement or clicks and hides on keyboard or controller input. During gameplay it also hides after three seconds of mouse inactivity.
+
+![按键绑定与黄铜鼠标指针 / Custom controls and cursor](docs/screenshots/controls.png)
+
+### 默认操作 / Default controls
 
 | 操作 | 键盘 | XInput 手柄 |
 | --- | --- | --- |
@@ -99,6 +111,7 @@ cpack --config .build/native/CPackConfig.cmake -G ZIP -B .build/packages
 | --- | --- |
 | `src/language.hpp` | 双语文本和设置页的选项顺序 |
 | `src/world.*` | 房间、平台、升降机、能力条件及潮号重排 |
+| `src/controls.cpp`、`src/cursor.cpp` | 键鼠及手柄绑定、冲突检查、原生鼠标指针 |
 | `src/game.*` | 120 Hz 固定步长模拟、人物移动、遭遇战、交互、菜单与剧情状态 |
 | `src/story.*` | 对白、遗物、提示、结局与来信 |
 | `src/paint.*`、`scene.cpp`、`art.cpp`、`ui.cpp` | 480 × 270 像素绘制、场景缓存、动态光效倒影和中文字形缓存 |

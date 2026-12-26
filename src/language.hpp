@@ -16,7 +16,7 @@ struct Text {
 
 // Shared by pointer hit-testing, keyboard navigation and the options panel.
 namespace option {
-enum Row { LanguageRow, Volume, Brightness, Assist, Shake, Clock, FrameRate, Fullscreen, Return, Count };
-constexpr int Top = 52, Height = 18;
+enum Row { LanguageRow, Volume, Brightness, Assist, Shake, Clock, FrameRate, Fullscreen, Controls, Return, Count };
+constexpr int Top = 52, Height = 16;
 } // namespace option
 } // namespace tide

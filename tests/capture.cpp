@@ -1,6 +1,7 @@
 // Export actual game frames from a standard controller tape for QA and a
 // short spoiler-free preview. This executable isn't part of the game.
 #include "paint.hpp"
+#include "platform.hpp"
 #include "synth.hpp"
 #include <cstdio>
 #include <string>
@@ -30,11 +31,20 @@ struct Reel {
             throw std::runtime_error("Unable to write the preview");
         game.init({}, 261226, 12122);
     }
-    void output(Game& shown, int opacity = 255) {
+    void output(Game& shown, int opacity = 255, int mouseX = -1, int mouseY = -1) {
         for (auto& s : shown.sounds)
             audio.trigger(s);
         shown.sounds.n = 0;
         screen.draw(shown);
+        // The native HCURSOR is composited by Windows after presentation.
+        // Reuse its exact pixels in this offscreen recording.
+        if (mouseX >= 0)
+            for (int y = 0; y < CursorSize; y++)
+                for (int x = 0; x < CursorSize; x++) {
+                    auto pixel = cursorPixel(x, y, true);
+                    if (pixel)
+                        screen.image.dot(mouseX + x, mouseY + y, pixel & 0xffffff);
+                }
         if (opacity != 255)
             screen.image.wash(0, 0, W, H, Black, 255 - opacity);
         pixels.write(reinterpret_cast<const char*>(screen.image.pix.data()), W * H * 4);
@@ -56,6 +66,29 @@ struct Reel {
             shown.tick({});
             shown.tick({});
         }
+    }
+    void previewControls(Game shown) {
+        for (int frame = 0; frame < 276; ++frame) {
+            int x = 316, y = 187;
+            if (frame < 48)
+                y = 62 + frame * 125 / 47;
+            if (frame >= 75) {
+                float t = clampf((frame - 75) / 54.f, 0.f, 1.f);
+                t = t * t * (3 - 2 * t);
+                x = 316 - ir(t * 85);
+                y = 187 - ir(t * 83);
+            }
+            uint32_t action = 0;
+            if (frame <= 72 || (frame >= 75 && frame < 172))
+                action = shown.pointer(x, y, frame == 72 || frame == 157);
+            if (frame == 207)
+                shown.captureButton('V', false);
+            shown.tick({action, action});
+            shown.tick({});
+            output(shown, clampi(std::min(frame + 1, 276 - frame) * 22, 1, 255), frame >= 207 ? -1 : x, y);
+        }
+        if (shown.bindings.lookup('V') != Jump)
+            throw std::runtime_error("Controls preview failed");
     }
     void run(const fs::path& tape) {
         std::ifstream input(tape, std::ios::binary);
@@ -87,6 +120,8 @@ struct Reel {
             if (game.mode == Mode::Options && !optionsShown[int(game.language)]) {
                 optionsShown[int(game.language)] = true;
                 linger(game, 85);
+                if (game.english())
+                    previewControls(game);
             }
             if (game.mode == Mode::Title && game.english() && !englishTitle) {
                 englishTitle = true;

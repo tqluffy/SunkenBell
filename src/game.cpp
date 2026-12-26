@@ -104,7 +104,7 @@ bool Game::isPlayView() const {
     if (mode == Mode::Title || mode == Mode::Seed || mode == Mode::Continue || mode == Mode::Archive ||
         mode == Mode::About || mode == Mode::Credits)
         return false;
-    if (mode == Mode::Options || mode == Mode::Manual)
+    if (mode == Mode::Options || mode == Mode::Manual || mode == Mode::Bindings)
         return previous == Mode::Pause;
     if (mode == Mode::Confirm)
         return question != Question::Exit && question != Question::Replace;
@@ -509,12 +509,36 @@ uint32_t Game::pointer(int x, int y, bool click) {
         if (click && inside(264, 32, 134, 29))
             return Right;
         break;
+    case Mode::Bindings:
+        if (editor.waiting)
+            return 0;
+        if (inside(39, bind::Y, bind::X + bind::Columns * bind::Width - 39, bind::Rows * bind::Height)) {
+            int col = clampi((x - bind::X) / bind::Width, 0, 2);
+            int row = (y - bind::Y) / bind::Height;
+            if (cursor != row || editor.column != col)
+                editor.clear();
+            hover(row);
+            editor.column = col;
+            if (click && col == 1 && x >= bind::X + 2 * bind::Width - 17 && bindings.keys[row][1]) {
+                clearAlternate();
+                return 0;
+            }
+            return select;
+        }
+        if (inside(48, bind::Footer, 384, 17)) {
+            int row = x < 240 ? bind::Reset : bind::Exit;
+            if (cursor != row)
+                editor.clear();
+            hover(row);
+            return select;
+        }
+        break;
     case Mode::Options:
         if (inside(82, option::Top, 313, option::Count * option::Height)) {
             hover((y - option::Top) / option::Height);
             if (!click)
                 return 0;
-            if (cursor == option::Return)
+            if (cursor == option::Return || cursor == option::Controls)
                 return Use;
             if (cursor == option::Volume && x >= 249 && x < 360) {
                 data.opts.volume = clampi((x - 249) / 11 + 1, 1, 10);
@@ -764,13 +788,24 @@ void Game::menu(Input in) {
             break;
         }
         break;
+    case Mode::Bindings:
+        editBindings(in);
+        break;
     case Mode::Options: {
+        if (cursor == option::Controls && (ok || dx > 0) && !cancel) {
+            editor = {};
+            setMode(Mode::Bindings);
+            sound(Sfx::Ok);
+            break;
+        }
         auto& o = data.opts;
         progress(dy, option::Count);
         if (cancel || (cursor == option::Return && ok)) {
             setMode(previous, previous == Mode::Pause ? 5 : 4);
             break;
         }
+        if (cursor == option::Controls || cursor == option::Return)
+            break;
         if (ok && !dx)
             dx = 1;
         if (dx) {

@@ -26,7 +26,7 @@ struct Sandbox {
     }
     ~Sandbox() {
         std::error_code ec;
-        for (auto file : {L"profile.sav", L"profile.bak", L"language.txt"})
+        for (auto file : {L"profile.sav", L"profile.bak", L"language.txt", L"controls.dat"})
             fs::remove(root / L"save" / file, ec);
         fs::remove(root / L"save", ec);
         fs::remove(root / L"SunkenBell.exe", ec);
@@ -141,6 +141,54 @@ void nativeFiles() {
         corrupt << "bad";
     }
     require(!s.readLanguage(language), "Invalid preference accepted");
+    PointerState pointer;
+    require(!pointer.visible(false, false, 0), "Cursor started visible");
+    require(pointer.move(17, 32, false, 100) && pointer.visible(true, false, 100),
+            "Mouse motion did not show cursor");
+    require(!pointer.visible(true, false, 3100) && pointer.visible(false, false, 3100) &&
+                pointer.visible(true, true, 3100),
+            "Cursor idle failure");
+    pointer.mouse = false;
+    require(!pointer.move(17, 32, false, 4000) && !pointer.visible(false, false, 4000),
+            "Static mouse overrode keyboard");
+    require(pointer.move(17, 32, true, 4001) && pointer.visible(true, false, 4001), "Click did not show cursor");
+    for (int scale = 1; scale <= 3; scale++)
+        for (bool hot : {false, true}) {
+            HCURSOR handle = makePointer(scale, hot);
+            ICONINFO icon{};
+            require(handle && GetIconInfo(handle, &icon) && !icon.fIcon && !icon.xHotspot && !icon.yHotspot,
+                    "Wrong cursor hotspot");
+            BITMAP bitmap{};
+            require(GetObjectW(icon.hbmColor, sizeof bitmap, &bitmap) && bitmap.bmWidth == scale * CursorSize,
+                    "Cursor sizing failed");
+            DeleteObject(icon.hbmColor);
+            DeleteObject(icon.hbmMask);
+            DestroyCursor(handle);
+        }
+    bind::Layout controls, loadedControls;
+    require(!s.readControls(loadedControls), "Expected no controls file");
+    controls.keys[4][0] = 'V';
+    require(s.saveControls(controls) && s.readControls(loadedControls) && loadedControls.lookup('V') == Jump,
+            "Controls did not round-trip");
+    controls.keys[4][0] = 'J';
+    require(!s.saveControls(controls), "Accepted duplicate bindings");
+    fs::resize_file(fs::path(s.dir) / L"controls.dat", 8);
+    require(!s.readControls(loadedControls) && loadedControls.lookup('V') == Jump,
+            "Bad controls overwrote current bindings");
+    Game inputGame;
+    Controller pad;
+    Input input{};
+    inputGame.setMode(Mode::Bindings, 4);
+    inputGame.editor.column = 2;
+    inputGame.editor.waiting = true;
+    pad.process(input, inputGame, 1u << 10, 0);
+    require(!inputGame.editor.waiting && !input.pressed && inputGame.bindings.lookup(11, true) == Jump,
+            "Trigger capture failed");
+    inputGame.setMode(Mode::Playing);
+    pad.process(input, inputGame, 0, 0);
+    pad.process(input, inputGame, 1u << 10, Left);
+    require(input.tap(Jump) && input.down(Left), "Rebound trigger not applied");
+    std::puts("Cursor sizes, visibility, binding persistence and simulated XInput checks passed.");
     Profile p, loaded;
     require(s.load(p) == LoadResult::Empty, "Fresh save folder should be empty");
     Game g;
@@ -263,7 +311,20 @@ void windowSmoke(const fs::path& exe) {
         p.tap(VK_RETURN);
         p.tap(VK_RIGHT);
         p.expectLanguage(box.files, other);
-        require(box.files.load(a) == LoadResult::Empty, "Changing language created a story save");
+        // Enter controls from Settings, bind Q to ring and a side button to dash.
+        p.click(245, 187);
+        p.click(192, 119);
+        p.tap('Q', 220);
+        bind::Layout custom;
+        require(box.files.readControls(custom) && custom.lookup('Q') == Ring && !custom.lookup('J'),
+                "Window did not bind Q");
+        p.click(280, 132);
+        PostMessageW(p.hwnd, WM_XBUTTONDOWN, MAKEWPARAM(MK_XBUTTON1, XBUTTON1), MAKELPARAM(100, 100));
+        PostMessageW(p.hwnd, WM_XBUTTONUP, MAKEWPARAM(0, XBUTTON1), MAKELPARAM(100, 100));
+        Sleep(240);
+        require(box.files.readControls(custom) && custom.lookup(VK_XBUTTON1) == Dash, "Mouse side binding failed");
+        p.tap(VK_ESCAPE);
+        require(box.files.load(a) == LoadResult::Empty, "Changing controls created a story save");
         p.tap(VK_ESCAPE);
         // Open the about card via real WM_LBUTTONDOWN, then use the keyboard.
         // No copy is requested, so an existing clipboard stays untouched.
@@ -292,7 +353,7 @@ void windowSmoke(const fs::path& exe) {
         Sleep(1107);
         p.key('D', false);
         Sleep(94);
-        p.tap('J');
+        p.tap('Q');
         p.tap('M');
         p.tap(VK_TAB);
         p.tap(VK_ESCAPE);
@@ -313,7 +374,7 @@ void windowSmoke(const fs::path& exe) {
         p.open(game);
         p.expectLanguage(box.files, other);
         p.tap(VK_RETURN, 480);
-        p.tap('J');
+        p.tap('Q');
         p.tap(VK_ESCAPE);
         p.click(200, 172); // settings on pause
         p.click(345, 60);  // language

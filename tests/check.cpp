@@ -1,4 +1,5 @@
 #include "paint.hpp"
+#include "platform.hpp"
 #include <windows.h>
 #include <wincodec.h>
 #include <array>
@@ -156,6 +157,30 @@ void gallery(Renderer& r, Game& g, const fs::path& root, int zoom) {
     save(L"options.png");
     g.cursor = option::Assist;
     save(L"assist.png");
+    g.cursor = option::Controls;
+    save(L"options-controls.png");
+    g.setMode(Mode::Bindings, 4);
+    g.editor = {};
+    save(L"bindings.png");
+    // The display cursor normally lives outside the DIB. Use the same pixel
+    // source when exporting a preview of its position and colours.
+    r.draw(g);
+    for (int j = 0; j < CursorSize; j++)
+        for (int i = 0; i < CursorSize; i++) {
+            auto pixel = cursorPixel(i, j, true);
+            if (pixel)
+                r.image.dot(229 + i, 103 + j, pixel & 0xffffff);
+        }
+    if (!writer.write(root / L"cursor.png", r.image, zoom))
+        throw std::runtime_error("Cursor preview failed");
+    g.editBindings({Use, Use});
+    save(L"listen.png");
+    g.captureButton('J', false);
+    save(L"swap.png");
+    g.captureButton('J', false);
+    save(L"swapped.png");
+    g.editor = {};
+    g.bindings = {};
     g.setMode(Mode::Manual);
     save(L"manual.png");
     g.cursor = 1;

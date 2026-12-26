@@ -124,6 +124,37 @@ struct Window {
     bool active = true, minimized = false, fullscreen = false, hidden = false, painted = false,
          restartClock = false;
     bool held[256]{};
+    uint32_t physical[256]{};
+    PointerState pointer{};
+    HCURSOR spear[2]{};
+    int pointerScale = 0;
+    bool tracking = false;
+    ~Window() {
+        for (auto handle : spear)
+            if (handle)
+                DestroyCursor(handle);
+    }
+    bool mouseHeld() const { return held[1] || held[2] || held[4] || held[5] || held[6]; }
+    void updateCursor() {
+        if (!active || hidden || !pointer.inside)
+            return;
+        POINT pt{};
+        if (GetCapture() != hwnd && (!GetCursorPos(&pt) || WindowFromPoint(pt) != hwnd))
+            return;
+        if (!pointer.visible(game.mode == Mode::Playing, mouseHeld(), GetTickCount64())) {
+            SetCursor(nullptr);
+            return;
+        }
+        bool hot = game.mode == Mode::Playing ? bool(game.nearTarget()) : game.mode != Mode::Talk;
+        auto shape = spear[hot ? 1 : 0];
+        SetCursor(shape ? shape : LoadCursorW(nullptr, IDC_ARROW));
+    }
+    void saveBindings() {
+        if (!game.controlsDirty)
+            return;
+        game.controlsFailed = !files.saveControls(game.bindings);
+        game.controlsDirty = false;
+    }
     uint32_t keys = 0, taps = 0;
     bool recovery = false, allowWrite = true;
     int64_t frequency = 0;
@@ -155,6 +186,17 @@ struct Window {
         if (vh > h) {
             vh = h;
             vw = h * W / H;
+        }
+        int scale = clampi((vw + W) / (2 * W), 1, 3);
+        if (scale != pointerScale) {
+            pointerScale = scale;
+            for (int i = 0; i < 2; i++) {
+                auto old = spear[i];
+                spear[i] = makePointer(scale, i == 1);
+                if (old)
+                    DestroyCursor(old);
+            }
+            updateCursor();
         }
         viewport = {(w - vw) / 2, (h - vh) / 2, (w + vw) / 2, (h + vh) / 2};
         InvalidateRect(hwnd, nullptr, FALSE);
@@ -198,20 +240,69 @@ struct Window {
         bounds();
         restartClock = true;
     }
-    void key(unsigned vk, bool pressed) {
-        if (vk >= 256)
+    void key(unsigned vk, bool pressed, bool mouse = false) {
+        if (vk >= 256 || held[vk] == pressed)
             return;
-        if (pressed && !held[vk]) {
-            uint32_t flag = keyMapping(vk);
-            taps |= flag;
-            if (flag)
-                game.pad = false;
-        }
         held[vk] = pressed;
+        physical[vk] = 0;
+        if (pressed) {
+            game.pad = false;
+            if (!mouse) {
+                pointer.mouse = false;
+                updateCursor();
+            }
+            if (game.mode == Mode::Bindings && game.editor.waiting) {
+                if (mouse && vk == VK_LBUTTON && pointerY >= bind::Footer && pointerY < bind::Footer + 17 &&
+                    pointerX >= 240 && pointerX < 432)
+                    game.editor.clear();
+                else
+                    game.captureButton(vk, false);
+                taps = 0;
+            } else if (game.mode == Mode::Bindings && vk == VK_DELETE) {
+                game.clearAlternate();
+            } else {
+                uint32_t flag = game.mode == Mode::Playing ? game.bindings.lookup(vk) : keyMapping(vk);
+                if (!flag && game.closesOverlay(game.bindings.lookup(vk)))
+                    flag = Back;
+                if (mouse && !flag) {
+                    if (vk == VK_LBUTTON)
+                        flag = game.pointer(pointerX, pointerY, true);
+                    if (vk == VK_RBUTTON)
+                        flag = game.mode == Mode::Playing ? Ring : Back;
+                }
+                physical[vk] = flag;
+                taps |= flag;
+            }
+        }
         keys = 0;
-        for (unsigned i = 0; i < 256; i++)
-            if (held[i])
-                keys |= keyMapping(i);
+        for (auto flag : physical)
+            keys |= flag;
+    }
+    void releaseMouse() {
+        for (auto vk : {1, 2, 4, 5, 6})
+            if (held[vk])
+                key(vk, false, true);
+    }
+    void mouseMove(LPARAM l, bool action) {
+        int px = int(short(LOWORD(l))), py = int(short(HIWORD(l)));
+        if (!tracking) {
+            TRACKMOUSEEVENT t{sizeof(t), TME_LEAVE, hwnd, 0};
+            tracking = TrackMouseEvent(&t) != FALSE;
+        }
+        if (!pointer.move(px, py, action, GetTickCount64()))
+            return;
+        game.pad = false;
+        int w0 = viewport.right - viewport.left, h0 = viewport.bottom - viewport.top;
+        if (w0 > 0 && h0 > 0) {
+            int x = px < viewport.left ? -1 : (px - viewport.left) * W / w0;
+            int y = py < viewport.top ? -1 : (py - viewport.top) * H / h0;
+            if (x != pointerX || y != pointerY) {
+                pointerX = x;
+                pointerY = y;
+                game.pointer(x, y, false);
+            }
+        }
+        updateCursor();
     }
     void focus(bool awake) {
         if (active == awake)
@@ -220,6 +311,13 @@ struct Window {
         restartClock = true;
         if (!active) {
             std::fill(std::begin(held), std::end(held), false);
+            std::fill(std::begin(physical), std::end(physical), 0);
+            if (game.mode == Mode::Bindings)
+                game.editor.clear();
+            if (GetCapture() == hwnd)
+                ReleaseCapture();
+            pointer.inside = false;
+            pointer.mouse = false;
             keys = taps = 0;
             controller.reset();
             if (game.mode == Mode::Playing)
@@ -273,30 +371,51 @@ struct Window {
             return 0;
         }
         case WM_MOUSEMOVE:
-        case WM_LBUTTONDOWN: {
-            int w0 = viewport.right - viewport.left, h0 = viewport.bottom - viewport.top;
-            if (!w0 || !h0 || !active)
-                return 0;
-            int x = (int(short(LOWORD(l))) - viewport.left) * W / w0;
-            int y = (int(short(HIWORD(l))) - viewport.top) * H / h0;
-            bool clicked = msg == WM_LBUTTONDOWN;
-            if (clicked || x != pointerX || y != pointerY) {
-                taps |= game.pointer(x, y, clicked);
-                pointerX = x;
-                pointerY = y;
-            }
+            if (active)
+                mouseMove(l, false);
             return 0;
-        }
+        case WM_MOUSELEAVE:
+            tracking = false;
+            pointer.inside = false;
+            return 0;
+        case WM_CAPTURECHANGED:
+            releaseMouse();
+            return 0;
+        case WM_LBUTTONDOWN:
+        case WM_LBUTTONUP:
         case WM_RBUTTONDOWN:
-            if (active) {
-                taps |= game.mode == Mode::Playing ? Ring : Back;
-                game.pad = false;
+        case WM_RBUTTONUP:
+        case WM_MBUTTONDOWN:
+        case WM_MBUTTONUP:
+        case WM_XBUTTONDOWN:
+        case WM_XBUTTONUP: {
+            bool extra = msg == WM_XBUTTONDOWN || msg == WM_XBUTTONUP;
+            if (!active)
+                return extra;
+            bool down =
+                msg == WM_LBUTTONDOWN || msg == WM_RBUTTONDOWN || msg == WM_MBUTTONDOWN || msg == WM_XBUTTONDOWN;
+            unsigned vk = extra ? (GET_XBUTTON_WPARAM(w) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2)
+                          : (msg == WM_LBUTTONDOWN || msg == WM_LBUTTONUP) ? VK_LBUTTON
+                          : (msg == WM_RBUTTONDOWN || msg == WM_RBUTTONUP) ? VK_RBUTTON
+                                                                           : VK_MBUTTON;
+            if (down) {
+                mouseMove(l, true);
+                if (!hidden)
+                    SetCapture(hwnd);
             }
-            return 0;
+            key(vk, down, true);
+            if (!down && !mouseHeld() && GetCapture() == hwnd)
+                ReleaseCapture();
+            return extra;
+        }
         case WM_MOUSEWHEEL:
-            if (game.mode != Mode::Playing && active) {
-                taps |= GET_WHEEL_DELTA_WPARAM(w) > 0 ? Up : Down;
+            if (active) {
+                pointer.mouse = true;
+                pointer.used = GetTickCount64();
                 game.pad = false;
+                updateCursor();
+                if (game.mode != Mode::Playing)
+                    taps |= GET_WHEEL_DELTA_WPARAM(w) > 0 ? Up : Down;
             }
             return 0;
         case WM_KEYDOWN:
@@ -304,6 +423,10 @@ struct Window {
             key(unsigned(w), msg == WM_KEYDOWN);
             return 0;
         case WM_SYSKEYDOWN:
+            if (w == VK_F10 && !(l & (LPARAM(1) << 29))) {
+                key(unsigned(w), true);
+                return 0;
+            }
             if (w == VK_RETURN) {
                 if (!(l & (LPARAM(1) << 30)))
                     taps |= Full;
@@ -311,18 +434,26 @@ struct Window {
             }
             break;
         case WM_SYSKEYUP:
+            if (w == VK_F10) {
+                key(unsigned(w), false);
+                return 0;
+            }
             if (w == VK_RETURN) {
                 key(unsigned(w), false);
                 return 0;
             }
             break;
         case WM_SETCURSOR:
-            if (LOWORD(l) == HTCLIENT && fullscreen && game.mode == Mode::Playing) {
-                SetCursor(nullptr);
+            if (LOWORD(l) == HTCLIENT && active) {
+                if (pointer.inside)
+                    updateCursor();
+                else
+                    SetCursor(LoadCursorW(nullptr, IDC_ARROW));
                 return TRUE;
             }
             break;
         case WM_QUERYENDSESSION:
+            saveBindings();
             autosave(game.run().active != 0);
             return TRUE;
         case WM_CLOSE:
@@ -371,6 +502,8 @@ struct Window {
         if (!knownLanguage)
             displayedLanguage = languageForWindowsUI(GetUserDefaultUILanguage());
         game.language = displayedLanguage;
+        if (configured)
+            files.readControls(game.bindings);
         recovery = found == LoadResult::Backup;
         allowWrite = configured;
         if (launch.windowed)
@@ -420,8 +553,9 @@ struct Window {
     }
     void frame(double& accumulator) {
         Input in{keys, taps};
-        if (!hidden)
-            controller.poll(in, game);
+        if (!hidden && controller.poll(in, game))
+            pointer.mouse = false;
+        auto oldMode = game.mode;
         if (accumulator >= Step) {
             taps = 0;
             for (int i = 0; accumulator >= Step && i < 12; i++) {
@@ -447,8 +581,12 @@ struct Window {
         if (fullscreen != bool(game.options().fullscreen))
             toggle(!fullscreen);
         audio.update(game, active);
-        if (fullscreen && game.mode != Mode::Playing)
-            SetCursor(LoadCursorW(nullptr, IDC_ARROW));
+        if (oldMode != game.mode) {
+            std::fill(std::begin(physical), std::end(physical), 0);
+            keys = 0;
+        }
+        updateCursor();
+        saveBindings();
         renderer.draw(game);
         if (recovery && game.mode == Mode::Title) {
             auto& c = renderer.image;
@@ -524,6 +662,7 @@ struct Window {
         }
         if (timer)
             CloseHandle(timer);
+        saveBindings();
         audio.stop();
         if (game.run().active || game.dirty)
             autosave(true);

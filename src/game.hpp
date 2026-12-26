@@ -20,6 +20,49 @@ enum Key : uint32_t {
     Retry = 2048,
     Full = 8192
 };
+namespace bind {
+constexpr int Rows = 13, Columns = 3, Pad = 2, Reset = Rows, Exit = Rows + 1;
+constexpr int X = 157, Width = 94, Y = 42, Height = 14, Footer = 228;
+struct Action {
+    Key key;
+    Text title;
+};
+inline constexpr Action actions[Rows] = {{Left, {L"向左", L"Move left"}},
+                                         {Right, {L"向右", L"Move right"}},
+                                         {Up, {L"上行", L"Go up"}},
+                                         {Down, {L"下行 / 穿下", L"Down / Drop"}},
+                                         {Jump, {L"跳跃", L"Jump"}},
+                                         {Ring, {L"敲铃", L"Ring"}},
+                                         {Dash, {L"冲刺", L"Dash"}},
+                                         {Use, {L"交互", L"Interact"}},
+                                         {MapKey, {L"地图", L"Map"}},
+                                         {BookKey, {L"日志", L"Dive log"}},
+                                         {Retry, {L"按住重试", L"Hold to retry"}},
+                                         {Back, {L"暂停", L"Pause"}},
+                                         {Full, {L"全屏", L"Fullscreen"}}};
+const wchar_t* name(int code, bool pad);
+struct Layout {
+    // Windows virtual-key codes in the first two columns. XInput button
+    // positions are one-based, with trigger codes in the two unused bits.
+    uint8_t keys[Rows][Columns] = {{'A', 37, 3},   {'D', 39, 4},  {'W', 38, 1},  {'S', 40, 2}, {32, 'Z', 13},
+                                   {'J', 'X', 15}, {16, 'K', 16}, {'E', 13, 14}, {'M', 0, 6},  {9, 0, 10},
+                                   {'R', 0, 9},    {27, 0, 5},    {122, 0, 0}};
+    bool valid() const;
+    uint32_t lookup(unsigned code, bool pad = false) const;
+    const wchar_t* label(Key action, bool pad = false, int column = 0) const;
+};
+enum class Notice { None, Bound, Swap, Invalid, Device, Cleared, Default, NeedKey };
+struct Editor {
+    int column = 0, conflict = -1, pending = 0;
+    bool waiting = false, reset = false;
+    Notice notice = Notice::None;
+    void clear() {
+        int col = column;
+        *this = Editor{};
+        column = col;
+    }
+};
+} // namespace bind
 struct Input {
     uint32_t held = 0, pressed = 0;
     bool down(uint32_t k) const { return (held & k) != 0; }
@@ -66,6 +109,7 @@ enum class Mode {
     Confirm,
     Seed,
     Options,
+    Bindings,
     Playing,
     Talk,
     Map,
@@ -183,6 +227,17 @@ struct Game {
     bool english() const { return language == Language::English; }
     const wchar_t* tr(Text text) const { return text.in(language); }
     const wchar_t* tr(const wchar_t* zh, const wchar_t* en) const { return english() ? en : zh; }
+    bind::Layout bindings{};
+    bind::Editor editor{};
+    bool controlsDirty = false, controlsFailed = false;
+    bool closesOverlay(uint32_t assigned) const {
+        return (assigned == MapKey && mode == Mode::Map) || (assigned == BookKey && mode == Mode::Journal) ||
+               (assigned == Back && mode == Mode::Pause);
+    }
+    void editBindings(Input in);
+    void captureButton(unsigned code, bool controller);
+    void clearAlternate();
+    const wchar_t* button(Key action) const { return bindings.label(action, pad); }
     Player p{};
     Pulse ring{};
     Hunter hunter{};

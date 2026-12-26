@@ -423,8 +423,8 @@ void languages() {
     CHECK(!std::wcscmp(g.tr(g.room().name), L"Ticket Gate"));
     CHECK(!std::wcscmp(g.tr(g.toast), L"Wait for me"));
     CHECK(g.options().volume == volumes && !g.run().assisted);
-    CHECK(g.pointer(257, 79, true) == 0 && g.cursor == option::Volume && g.options().volume == 1);
-    CHECK(g.pointer(321, 95, true) == 0 && g.cursor == option::Brightness && g.options().brightness == 1);
+    CHECK(g.pointer(257, 76, true) == 0 && g.cursor == option::Volume && g.options().volume == 1);
+    CHECK(g.pointer(321, 91, true) == 0 && g.cursor == option::Brightness && g.options().brightness == 1);
     tap(g, g.pointer(300, 205, true));
     CHECK(g.mode == Mode::Pause);
     tap(g, Back);
@@ -437,6 +437,75 @@ void languages() {
         CHECK(*requirement(gate, 0).zh && *requirement(gate, 0).en);
 }
 
+void customControls() {
+    Game g;
+    g.init({}, 261226, 2);
+    CHECK(g.bindings.valid());
+    tap(g, g.pointer(120, 188, true));
+    CHECK(g.mode == Mode::Options);
+    tap(g, g.pointer(117, option::Top + option::Controls * option::Height + 5, true));
+    CHECK(g.mode == Mode::Bindings && g.cursor == 0 && !g.isPlayView());
+    auto select = [&](int row, int col) {
+        tap(g, g.pointer(bind::X + col * bind::Width + 30, bind::Y + bind::Height * row + 6, true));
+        CHECK(g.cursor == row && g.editor.column == col && g.editor.waiting);
+    };
+    select(4, 0);
+    g.captureButton('V', false);
+    CHECK(g.bindings.lookup('V') == Jump && !g.bindings.lookup(32) && g.controlsDirty);
+    CHECK(std::wcscmp(g.button(Jump), L"V") == 0);
+    select(4, 1);
+    g.captureButton(5, false);
+    CHECK(g.bindings.lookup(5) == Jump && !g.bindings.lookup('Z'));
+    select(4, 0);
+    g.captureButton('J', false);
+    CHECK(g.editor.waiting && g.editor.conflict == 5 && g.bindings.lookup('J') == Ring);
+    g.captureButton(27, false);
+    CHECK(!g.editor.waiting && g.bindings.lookup('V') == Jump);
+    select(4, 0);
+    g.captureButton('J', false);
+    g.captureButton('J', false);
+    CHECK(g.bindings.lookup('V') == Ring && g.bindings.lookup('J') == Jump && g.bindings.valid());
+    select(4, 1);
+    g.captureButton(46, false);
+    CHECK(!g.bindings.lookup(5));
+    select(4, 1);
+    g.captureButton('M', false);
+    CHECK(g.editor.notice == bind::Notice::NeedKey);
+    g.captureButton(27, false);
+    select(5, 2);
+    g.captureButton(14, true);
+    g.captureButton(14, true);
+    CHECK(g.bindings.lookup(14, true) == Ring && g.bindings.lookup(15, true) == Use);
+    select(7, 0);
+    g.captureButton(16, true);
+    CHECK(g.editor.waiting);
+    g.captureButton(27, false);
+    tap(g, g.pointer(80, bind::Footer + 4, true));
+    CHECK(g.editor.reset);
+    tap(g, Back);
+    CHECK(!g.editor.reset && !g.bindings.lookup(32));
+    tap(g, Use);
+    tap(g, Use);
+    CHECK(g.bindings.lookup(32) == Jump && g.bindings.lookup(15, true) == Ring);
+    tap(g, Back);
+    CHECK(g.mode == Mode::Options && g.cursor == option::Controls);
+    tap(g, Back);
+    CHECK(g.mode == Mode::Title);
+    g.start(0, 0);
+    dismiss(g);
+    tap(g, Back);
+    tap(g, g.pointer(210, 172, true));
+    tap(g, g.pointer(120, option::Top + option::Controls * option::Height + 4, true));
+    CHECK(g.mode == Mode::Bindings && g.isPlayView());
+    select(5, 0);
+    g.captureButton('Q', false);
+    tap(g, Back);
+    tap(g, Back);
+    tap(g, Back);
+    CHECK(g.mode == Mode::Playing);
+    tap(g, g.bindings.lookup('Q'));
+    CHECK(g.run().rings == 1);
+}
 void audio() {
     Synth s;
     int16_t data[2048]{};
@@ -469,6 +538,7 @@ int main(int argc, char** argv) {
     physical();
     controls();
     languages();
+    customControls();
     audio();
     for (unsigned seed : {0u, 1u, 261226u, 999999u, 347392u}) {
         complete(seed, false);

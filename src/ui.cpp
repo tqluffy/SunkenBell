@@ -189,7 +189,7 @@ void Renderer::menu(const Game& g) {
             c.text(active ? 91 : 86, y - (g.english() ? 1 : 0), g.tr(choices[i]), text, 14, L,
                    g.english() ? 1 : 3);
         }
-        c.micro(17, 254, "V0.1.2", 0x62777a);
+        c.micro(17, 254, "V0.1.3", 0x62777a);
         c.micro(460, 254, "03 : 17", 0x76a099, R, 2);
         c.text(g.english() ? 69 : 78, 246,
                g.pad ? g.tr(L"十字键  选择     A  确定", L"D-pad  Select     A  Confirm")
@@ -477,12 +477,35 @@ void Renderer::hud(const Game& g) {
                                           : g.tr(L"下行", L"Go down");
             }
         }
-        int width = measure(info) + 27;
+        const auto* action = g.button(ready ? Ring : Use);
+        int keyWidth = measure(action) + 9;
+        int width = measure(info) + keyWidth + 13;
         int u = clampi(ir(g.p.x) - width / 2, 5, W - width - 4), v = std::max(36, ir(g.p.y) - 50 - 8);
         c.wash(u, v, width, 17, Black, 215);
-        key(c, u + 3, v + 3, ready ? (g.pad ? "X" : "J") : (g.pad ? "B" : "E"), Gold);
-        c.text(u + 21, v + 2, info, Pearl);
+        c.rect(u + 3, v + 1, keyWidth, 15, 0x192931);
+        c.box(u + 3, v + 1, keyWidth, 15, Edge);
+        c.text(u + 7, v + 1, action, Gold);
+        c.text(u + keyWidth + 8, v + 1, info, Pearl);
     }
+    // Bind action labels at draw time, including hints queued before pausing.
+    auto hintLine = [&](const wchar_t* format, std::initializer_list<Key> keys) {
+        wchar_t line[256]{};
+        auto next = keys.begin();
+        int n = 0;
+        for (auto ch = format; *ch && n < 255; ch++) {
+            if (*ch == '%' && next != keys.end()) {
+                for (auto p = g.button(*next++); *p && n < 255; p++)
+                    line[n++] = *p;
+            } else
+                line[n++] = *ch;
+        }
+        if (measure(line) > 462) {
+            c.text(240, 252,
+                   g.tr(L"暂停后查看操作手册或按键绑定", L"Pause to see your controls or edit bindings."), Bone,
+                   12, C);
+        } else
+            c.text(240, 252, line, Bone, 12, C);
+    };
     if (g.toastTime > 0 || g.hintTime > 0 || g.retryTime > .12f) {
         const wchar_t* msg = g.retryTime > .12f ? g.tr(L"继续按住以重试本房间", L"Keep holding to retry this room")
                              : g.toastTime > 0 ? g.tr(g.toast)
@@ -491,48 +514,48 @@ void Renderer::hud(const Game& g) {
         if (g.hintTime > 0 && !g.toastTime && g.retryTime <= .12f) {
             switch (g.room().id) {
             case 0:
-                msg = g.pad ? g.tr(L"摇杆移动    A 跳跃    长按跳得更远    B 调查",
-                                   L"Stick  Move    A  Jump (hold for distance)    B  Inspect")
-                            : g.tr(L"A / D 移动    空格跳跃    长按跳得更远    E 调查",
-                                   L"A/D  Move    Space  Jump (hold for distance)    E  Inspect");
+                hintLine(g.tr(L"% / % 移动    长按 % 跳得更远    % 调查",
+                              L"% / % Move    Hold % to jump farther    % Inspect"),
+                         {Left, Right, Jump, Use});
                 break;
             case 1:
-                msg = g.pad ? g.tr(L"X 敲铃显出暗路，B 调查或乘升降机",
-                                   L"X reveals hidden paths. B inspects objects or takes a lift.")
-                            : g.tr(L"J 敲铃显出暗路，E 调查或乘升降机",
-                                   L"J reveals hidden paths. E inspects objects or takes a lift.");
+                hintLine(g.tr(L"% 敲铃显出暗路，% 调查或乘升降机",
+                              L"% reveals hidden paths. % inspects or rides a lift."),
+                         {Ring, Use});
                 break;
             case 2:
-                msg = g.pad ? g.tr(L"向西去温室，向东去机房。视图键打开地图",
-                                   L"Garden west, works east. Press View for the map.")
-                            : g.tr(L"向西去温室，向东去机房。按 M 打开地图",
-                                   L"Garden west, works east. Press M for the map.");
+                hintLine(g.tr(L"向西去温室，向东去机房。按 % 打开地图",
+                              L"Garden west, works east. Press % for the map."),
+                         {MapKey});
                 break;
             case 7:
-                msg = g.pad ? g.tr(L"跳至半空时按 Y 冲刺，越过断梁", L"Press Y in midair to dash across the gap.")
-                            : g.tr(L"跳至半空时按 Shift 冲刺，越过断梁",
-                                   L"Press Shift in midair to dash across the gap.");
+                hintLine(g.tr(L"跳至半空时按 % 冲刺，越过断梁", L"Press % in midair to dash across the gap."),
+                         {Dash});
                 break;
             case 6:
                 if (g.has(Boot))
-                    msg = g.pad ? g.tr(L"朝面向的方向按 Y 冲刺", L"Press Y to dash forward.")
-                                : g.tr(L"按 Shift 或 K，朝面向的方向冲刺", L"Press Shift or K to dash forward.");
+                    hintLine(g.tr(L"按 % 朝面向的方向冲刺", L"Press % to dash forward."), {Dash});
+                else
+                    c.text(240, 252, msg, Bone, 12, C);
+                break;
+            default:
+                c.text(240, 252, msg, Bone, 12, C);
                 break;
             }
-        }
-        c.text(240, 253, msg, g.toastTime > 0 ? Gold : Bone, 12, C);
+        } else
+            c.text(240, 252, msg, g.toastTime > 0 ? Gold : Bone, 12, C);
         if (g.retryTime > .12f)
             c.h(160, 268, ir(g.retryTime / .72f * 160), Gold);
-    } else if (g.room().id <= 2 || (g.room().id == 7 && !g.cleared()) || g.room().id == 17) {
+    } else if (g.room().id <= 2 || g.room().id == 7 || g.room().id == 17) {
         c.wash(0, 249, W, 21, Black, 194);
-        c.text(240, 253,
-               g.pad ? g.tr(L"摇杆 移动   A 跳跃   X 敲铃   Y 冲刺   B 交互   视图 地图",
-                            L"Stick  Move   A  Jump   X  Ring   Y  Dash   B  Use   View  Map")
-                     : (g.has(Boot) ? g.tr(L"A D 移动    空格 跳跃    J 敲铃    Shift 冲刺    E 交互    M 地图",
-                                           L"A/D  Move   Space  Jump   J  Ring   Shift  Dash   E  Use   M  Map")
-                                    : g.tr(L"A D 移动    空格 跳跃    J 敲铃    E 交互    M 地图    Esc 暂停",
-                                           L"A/D  Move   Space  Jump   J  Ring   E  Use   M  Map   Esc  Pause")),
-               Bone, 12, C);
+        if (g.has(Boot))
+            hintLine(g.tr(L"% 跳跃    % 敲铃    % 冲刺    % 交互    % 地图",
+                          L"% Jump    % Ring    % Dash    % Use    % Map"),
+                     {Jump, Ring, Dash, Use, MapKey});
+        else
+            hintLine(g.tr(L"% / % 移动    % 跳跃    % 敲铃    % 交互    % 地图",
+                          L"% / % Move    % Jump    % Ring    % Use    % Map"),
+                     {Left, Right, Jump, Ring, Use, MapKey});
     }
     if (g.saveLight > .1f && !g.saveFailed) {
         c.dot(469, 240, Ice);
@@ -554,6 +577,7 @@ void Renderer::options(const Game& g) {
                                                   {L"显示计时", L"Show Timer"},
                                                   {L"画面帧率", L"Frame Rate"},
                                                   {L"全屏显示", L"Fullscreen"},
+                                                  {L"按键绑定", L"Controls"},
                                                   {L"返回", L"Back"}};
     static constexpr Text expl[option::Count] = {
         {L"左右切换语言，立即生效并记住选择", L"Left / Right to switch. Your choice is saved."},
@@ -563,16 +587,17 @@ void Renderer::options(const Game& g) {
         {L"同时控制受击闪光和画面震动", L"Also controls the flash when you take a hit."},
         {L"只累计实际游玩时间。异潮会始终显示", L"Counts play time. Always on in Undertow."},
         {L"物理更新始终保持每秒 120 次", L"Physics always runs at 120 Hz."},
-        {L"也可随时按 F11 切换", L"Press F11 at any time to toggle fullscreen."},
+        {L"也可使用 Alt + 回车切换", L"Alt + Enter also toggles fullscreen."},
+        {L"设置键盘、鼠标和手柄的游戏按键", L"Edit keyboard, mouse and controller bindings."},
         {L"设置会自动保存", L"Settings are saved automatically."}};
     const int values[option::Count] = {0,       o.volume, o.brightness, o.assist, o.shake,
-                                       o.clock, o.fps120, o.fullscreen, 0};
+                                       o.clock, o.fps120, o.fullscreen, 0,        0};
     for (int i = 0; i < option::Count; ++i) {
         int v = option::Top + 2 + i * option::Height;
         bool active = g.cursor == i;
         Ink ink = active ? Gold : Bone;
         if (active)
-            selection(c, 90, v - 2, 298, 18);
+            selection(c, 90, v - 2, 298, option::Height);
         c.text(110, v - 1, g.tr(names[i]), ink, 14, L, i == option::LanguageRow || g.english() ? 0 : 1);
         if (i == option::Volume || i == option::Brightness) {
             int count = i == option::Volume ? 10 : 5;
@@ -580,6 +605,9 @@ void Renderer::options(const Game& g) {
             int start = 359 - count * 11;
             for (int j = 0; j < count; ++j)
                 c.rect(start + j * 11, v + 4, 8, 6, j < value ? ink : Rule);
+        } else if (i == option::Controls) {
+            c.text(356, v - 1, g.tr(L"编辑", L"Edit"), ink, 14, R);
+            c.micro(369, v + 5, ">", Gold);
         } else if (i != option::Return) {
             const wchar_t* value = i == option::LanguageRow ? g.tr(L"简体中文", L"English")
                                    : i == option::FrameRate ? (o.fps120 ? L"120 FPS" : L"60 FPS")
@@ -587,7 +615,7 @@ void Renderer::options(const Game& g) {
                                                             : g.tr(L"关闭", L"Off");
             c.text(356, v - 1, value, ink, 14, R);
         }
-        if (active && i != option::Return) {
+        if (active && i < option::Controls) {
             c.micro(225, v + 5, "<", Gold);
             c.micro(369, v + 5, ">", Gold);
         }
@@ -775,6 +803,95 @@ void Renderer::dialog(const Game& g) {
     c.micro(443 + ir(2 * std::sin(g.uiTime * 4)), y + 78, ">", Gold);
 }
 
+void bindingPage(Canvas& c, const Game& g) {
+    using namespace bind;
+    auto& e = g.editor;
+    fog(c, 200);
+    panel(c, 24, 4, 432, 262);
+    c.text(41, 11, g.tr(L"按键绑定", L"Controls"), Pearl, 14, L, 1);
+    c.micro(436, 16, "CONTROLS   /   03.17", Dim, R, 2);
+    const wchar_t* captions[] = {g.tr(L"主键", L"Primary"), g.tr(L"备用键", L"Alternate"),
+                                 g.tr(L"手柄", L"Gamepad")};
+    c.text(50, 27, g.tr(L"游戏动作", L"Gameplay"), Dim);
+    for (int i = 0; i < Columns; i++)
+        c.text(X + Width * i + Width / 2, 27, captions[i], e.column == i ? Gold : Dim, 12, C);
+    rule(c, 36, 41, 408);
+    for (int i = 0; i < Rows; i++) {
+        int y = Y + i * Height;
+        bool selected = g.cursor == i;
+        bool conflict = e.waiting && e.conflict == i && e.notice == Notice::Swap;
+        if (selected)
+            c.rect(38, y, 402, Height, 0x17303a);
+        else if (i % 2)
+            c.rect(38, y, 402, Height, 0x0b1b27);
+        if (selected)
+            diamond(c, 44, y + 7, 3, Gold);
+        c.text(54, y, g.tr(actions[i].title), conflict ? Blood : selected ? Gold : Bone);
+        for (int col = 0; col < Columns; col++) {
+            auto code = g.bindings.keys[i][col];
+            int x = X + col * Width;
+            bool on = selected && e.column == col;
+            const wchar_t* str = bind::name(code, col == Pad);
+            if (on) {
+                c.rect(x + 1, y, Width - 2, Height, e.waiting ? 0x6a352b : 0x635033);
+                c.box(x + 1, y, Width - 2, Height, Gold);
+                if (e.waiting)
+                    str = e.notice == Notice::Swap ? bind::name(e.pending, col == Pad)
+                                                   : g.tr(L"请按键", L"Press key");
+            }
+            c.text(x + Width / 2, y, str, on ? Pearl : code ? Bone : Edge, 12, C);
+            if (col == 1 && code && !e.waiting)
+                c.micro(x + Width - 12, y + 5, "X", on ? Gold : Subtle);
+        }
+    }
+    rule(c, 36, 225, 408);
+    auto controls = g.tr(L"方向键选格　回车改键　Del 清除备用键　Esc 返回",
+                         L"Arrows select   Enter bind   Del clear alternate   Esc back");
+    if (g.pad)
+        controls = g.tr(L"十字键选格　A 改键　B 返回", L"D-pad select    A bind    B back");
+    for (int i = 0; i < 2; i++) {
+        if (g.cursor == Reset + i)
+            selection(c, 48 + 192 * i, Footer, 185, 16);
+        c.text(144 + i * 192, Footer + 1,
+               i ? (e.waiting ? g.tr(L"取消", L"Cancel") : g.tr(L"返回设置", L"Back to settings"))
+                 : (e.waiting ? L"" : g.tr(L"恢复默认", L"Restore defaults")),
+               (g.cursor == Reset + i || e.waiting) ? Gold : Dim, 12, C);
+    }
+    Ink status = Dim;
+    if (e.reset) {
+        controls = g.tr(L"再次确认恢复全部默认按键", L"Confirm again to reset all bindings.");
+        status = Gold;
+    } else if (e.waiting) {
+        controls = e.column == Pad
+                       ? g.tr(L"按下手柄键，菜单键取消", L"Press a gamepad button. Menu cancels.")
+                       : g.tr(L"按键盘或鼠标键，Esc 取消", L"Press a key or mouse button. Esc cancels.");
+        status = Ice;
+        if (e.notice == Notice::Swap) {
+            const auto* warning = g.tr(L"再按一次，与以下动作交换", L"Press again to swap with");
+            const auto* other = g.tr(actions[e.conflict].title);
+            const int split = 240 + (measure(warning) - measure(other)) / 2;
+            c.text(split - 4, 248, warning, Gold, 12, R);
+            c.text(split + 4, 248, other, Blood);
+            return;
+        }
+        if (e.notice == Notice::Invalid)
+            controls = g.tr(L"此键不可用，请换一个或按 Esc 取消", L"Unsupported key. Try another or press Esc.");
+        if (e.notice == Notice::Device)
+            controls =
+                g.tr(L"请使用所选设备，Esc 或手柄菜单键取消", L"Use the selected device. Esc or Menu cancels.");
+        if (e.notice == Notice::NeedKey)
+            controls = g.tr(L"不能移走唯一按键，请用未占用的键或在主键列交换",
+                            L"Keep a primary key. Choose a free key or swap primary keys.");
+    } else if (g.controlsFailed) {
+        status = Blood;
+        controls = g.tr(L"保存失败，仅本次生效", L"Could not save. Changes apply to this session only.");
+    } else if (e.notice != Notice::None) {
+        status = Ice;
+        controls = e.notice == Notice::Default ? g.tr(L"已恢复默认按键", L"Defaults restored")
+                                               : g.tr(L"按键已更新", L"Bindings updated");
+    }
+    c.text(240, 248, controls, status, 12, C);
+}
 void Renderer::overlays(const Game& g) {
     auto& c = image;
     switch (g.mode) {
@@ -788,6 +905,9 @@ void Renderer::overlays(const Game& g) {
         break;
     case Mode::Map:
         atlas(g);
+        break;
+    case Mode::Bindings:
+        bindingPage(c, g);
         break;
     case Mode::Options:
         options(g);
@@ -841,18 +961,21 @@ void Renderer::overlays(const Game& g) {
                   : g.cursor == 1 ? "02  /  SONAR"
                                   : "03  /  LOG",
                   352);
-        static constexpr Text help[4][6] = {
-            {Text{L"A / D 或 ← →　移动        空格 / Z　跳跃", L"A/D or arrows  Move       Space / Z  Jump"},
-             Text{L"长按跳得更高。按住下再跳，可穿过薄平台。",
-                  L"Hold to jump higher. Down + Jump drops through ledges."},
-             Text{L"J / X　敲铃        E / 回车　调查、乘升降机",
-                  L"J / X  Ring       E / Enter  Inspect or ride a lift"},
-             Text{L"Shift / K　冲刺        解锁浮鳔后可二段跳",
-                  L"Shift / K  Dash       Air Bladder unlocks double jump."},
-             Text{L"M　地图   Tab　日志   Esc　暂停   F11　全屏",
-                  L"M  Map     Tab  Log     Esc  Pause     F11  Fullscreen"},
-             Text{L"长按 R 重试本室。手柄接入后按任意键切换提示。",
-                  L"Hold R to retry. Press a gamepad button for its controls."}},
+        if (g.cursor == 0) {
+            for (int i = 0; i < bind::Rows; i++) {
+                int x = i < 7 ? 64 : 242, y = 69 + (i % 7) * 19;
+                c.text(x, y, g.tr(bind::actions[i].title), Dim);
+                c.text(x + 160, y, g.button(bind::actions[i].key), Gold, 12, R);
+            }
+            c.text(242, 183, g.tr(L"下＋跳可穿过薄台", L"Down + Jump to drop"), Teal);
+            rule(c, 64, 210, 352);
+            c.text(240, 221,
+                   g.pad ? g.tr(L"左右 翻页    B 返回", L"Left / Right  Page    B  Back")
+                         : g.tr(L"左右 翻页    Esc 返回", L"Left / Right  Page    Esc  Back"),
+                   Dim, 12, C);
+            break;
+        }
+        static constexpr Text help[2][6] = {
             {Text{L"敲铃可令微光虚线暂时显形，重复敲铃可续时。",
                   L"Ring to reveal faint paths. Ring again to keep them solid."},
              Text{L"体力下方的青线表示剩余时间，金线表示冷却。",
@@ -877,18 +1000,10 @@ void Renderer::overlays(const Game& g) {
                   L"Dive Assist is in Settings. Assisted runs set no records."},
              Text{L"看完结局仍可继续原存档，回去寻找未解的谜。",
                   L"Continue after an ending to uncover more secrets."}},
-            {Text{L"左摇杆 / 十字键　移动        A　跳跃或确认", L"Stick / D-pad  Move       A  Jump or confirm"},
-             Text{L"长按跳得更高。按住下再跳，可穿过薄平台。",
-                  L"Hold to jump higher. Down + Jump drops through ledges."},
-             Text{L"X　敲铃        B　调查、乘升降机或返回", L"X  Ring       B  Inspect, ride a lift or go back"},
-             Text{L"Y / RT　冲刺        解锁浮鳔后可二段跳",
-                  L"Y / RT  Dash       Air Bladder unlocks double jump."},
-             Text{L"视图键　地图    RB　日志    菜单键　暂停", L"View  Map        RB  Log        Menu  Pause"},
-             Text{L"按住 LB 重试本室。十字键选择，A 确认。",
-                  L"Hold LB to retry. Select with the D-pad and press A."}}};
+        };
         for (int i = 0; i < 6; i++) {
             diamond(c, 70, 81 + i * 22, 2, i % 2 ? Edge : Gold);
-            c.text(84, 75 + i * 22, g.tr(help[g.cursor == 0 && g.pad ? 3 : g.cursor][i]), Bone);
+            c.text(84, 75 + i * 22, g.tr(help[g.cursor - 1][i]), Bone);
         }
         rule(c, 64, 210, 352);
         c.text(240, 221,
