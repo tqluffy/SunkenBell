@@ -32,6 +32,14 @@ void graph(uint32_t seed){
         for(int j=0;j<i;j++)CHECK(r.col!=w[j].col || r.row!=w[j].row);
         for(auto& pl:r.floors)CHECK(pl.x>=0 && pl.x+pl.w<=W && pl.w>0 && pl.y<=Ground && pl.y>=44);
         for(int k:r.pattern)CHECK(k>=0 && k<r.knots.n);
+        for(auto& pair:r.pairs){
+            bool foundA=false,foundB=false;
+            for(auto& f:r.floors){
+                if(f.y==pair.ay && pair.ax>=f.x && pair.ax<=f.x+f.w)foundA=true;
+                if(f.y==pair.by && pair.bx>=f.x && pair.bx<=f.x+f.w)foundB=true;
+            }
+            CHECK(foundA&&foundB);
+        }
         if(r.boss)++bosses;
         for(int k=0;k<4;k++){
             auto& e=r.exits[k];if(e.target<0)continue;
@@ -60,7 +68,7 @@ void graph(uint32_t seed){
             for(auto& e:w[i].exits)if(e.target>=0 && !(e.need&~(abilities|Solved|Defeated)))visited|=bit(e.target);
         }
     }
-    CHECK(bits(visited)==RoomCount && items==MemoryCount && phones==TelCount && bosses==4);
+    CHECK(bits(visited)==MainRooms && items==MemoryCount && phones==TelCount && bosses==5);
     CHECK(abilities==(Tools|Fuses|Bells));
 }
 void physical(){
@@ -135,10 +143,11 @@ void complete(uint32_t seed,bool right){
     g.cursor=0;tap(g,Use);CHECK(g.room().id==2);route(g,{34,36,35});
     route(g,{36,35});collect(g,Object::Lever);
     route(g,{36,37,36,37});collect(g,Object::Lever);route(g,{36,38,39});
-    CHECK(g.has(Fuses) && g.phoneCount()==TelCount);
+    CHECK(g.has(Fuses) && g.phoneCount()==TelCount-1);
     g.p.x=60;g.interact(g.nearTarget());CHECK(g.mode==Mode::Confirm);
     tap(g,Left);tap(g,Use);CHECK(g.mode==Mode::Ending&&g.ending==1);
     CHECK(g.data.endings==2&&g.data.wins==1&&g.data.records[g.slot][1]);
+    CHECK(g.phoneCount()==TelCount&&g.has(Post));
     g.resume(g.slot);CHECK(g.room().id==39);
     g.p.x=420;g.interact(g.nearTarget());tap(g,Right);tap(g,Use);
     CHECK(g.mode==Mode::Ending&&g.ending==0);

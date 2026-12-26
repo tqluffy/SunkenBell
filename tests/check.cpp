@@ -51,6 +51,8 @@ void pose(Game& g,int id){
     if(id>=24)g.run().flags|=West|East;
     if(id>=34)g.run().flags|=Bells;
     if(id>=38)g.run().flags|=Fuses;
+    if(id>=40)g.run().flags|=Post;
+    if(id==44)g.run().flags|=Stamps;
     int x=id>=3&&id<=7?443:40;
     if(id==2)x=240;
     if(id==0)x=87;
@@ -59,6 +61,8 @@ void pose(Game& g,int id){
     g.roomTime=g.playTime=2.72f;g.travel=0;g.p.invul=0;g.banner=0;g.saveLight=0;
     g.hintTime=0;
     if(id==1||id==4||id==11||id==24||id==29||id==35){g.chime();g.ring.life=.43f;}
+    if(id==44){g.attack.x=177;g.attack.y=162;}
+    if(id==40||id==43||id==44){auto pair=g.currentPair();g.ring={float(pair->ax),float(pair->ay)-10,0,0,3.8f,0};}
     if(id==19)g.attack={Event::Wave,0,1.5f,.97f,1.85f,-30.f,204.f,310.f,0};
     if(id==32)g.attack={Event::Rush,0,.3f,.97f,1.68f,-55,202.f,410.f,0};
 }
@@ -83,7 +87,7 @@ void gallery(Renderer& r,Game& g,const fs::path& root,int zoom){
     g.setMode(Mode::Phone);save(L"phone.png");
     g.setMode(Mode::Seed);save(L"seed.png");
     g.setMode(Mode::Continue);save(L"slots.png");
-    for(int id=0;id<3;id++){
+    for(int id=0;id<4;id++){
         g.finish(id);wchar_t file[64];std::swprintf(file,64,L"ending-%d.png",id);
         save(file);
     }

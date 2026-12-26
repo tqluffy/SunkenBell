@@ -467,6 +467,27 @@ void object(Canvas& c,const Game& g,const Item& v){
         c.light(x,y-25,sign==1?Blood:Ice);
         break;
     }
+    case Object::Stamp:{
+        Ink col=v.id==RedStamp?Blood:Ice;
+        c.rect(x-13,y-9,27,9,Black);c.h(x-12,y-9,25,a.lit);
+        c.h(x-9,y-5,19,a.rim);
+        if(!taken){
+            c.rect(x-9,y-16,19,6,a.rock);c.h(x-8,y-16,17,a.fern);
+            c.rect(x-3,y-23,7,7,0x664339);c.oval(x,y-24,5,5,col);
+            c.h(x-8,y-11,17,col);c.glow(x,y-18,22,col,g.cleared()?107:42);
+            if(!g.cleared())symbol(c,x,y-36,5,Blood);
+        }
+        break;
+    }
+    case Object::Letter:
+        c.rect(x-17,y-19,35,19,Black);c.h(x-20,y-20,41,a.lit);
+        c.rect(x-14,y-17,29,13,0x392531);c.h(x-12,y-15,25,0x925544);
+        if(g.cleared()){
+            c.rect(x-10,y-35+bob,21,12,0xffdfa0);
+            c.line(x-10,y-34+bob,x,y-28+bob,0x9c654e);c.line(x,y-28+bob,x+10,y-34+bob,0x9c654e);
+            c.oval(x,y-28+bob,2,2,Red);c.glow(x,y-28,32,Gold, 70);
+        }else symbol(c,x,y-12,5,Blood);
+        break;
     case Object::Home:
         c.rect(x-14,y-39,3,39,a.dark);c.rect(x+12,y-39,3,39,a.dark);
         c.rect(x-18,y-40,37,4,Black);c.h(x-19,y-40,39,a.lit);c.v(x,y-36,10,Gold);
@@ -540,6 +561,39 @@ void knot(Canvas& c,const Game& g,const Knot& k,int idx){
         if(d2(g.p.x,g.p.y-10,float(x),float(y))<sq(g.options().assist?64.f:47.f)){
             c.ring(x,y,11,12,Pearl);c.glow(x,y,16,Gold, 90);
         }
+    }
+}
+void relay(Canvas& c,const Game& g){
+    auto* pair=g.currentPair();if(!pair)return;
+    float t=g.playTime;
+    bool on=g.charged();
+    for(int i=0;i<2;i++){
+        int x=i?pair->bx:pair->ax,y=i?pair->by:pair->ay;
+        bool act=i?on:!on;Ink col=i?Ice:Gold;
+        c.rect(x-17,y-4,35,5,Black);c.h(x-16,y-4,33,col);
+        c.rect(x-14,y-2,29,2,scale(col,act?192:113));
+        c.glow(x,y-5,29,col,act?103:48,14);
+        int top=y-28-ir(2*std::sin(t*4));
+        if(act){
+            c.line(x-4,top-10,x,top-7,col);c.line(x,top-7,x+4,top-10,col);
+        }
+        if(i){
+            c.oval(x,top-4,2,2,col);c.v(x,top-2,4,col);
+            c.h(x-3,top-1,7,col);c.line(x,top+1,x-2,top+5,col);c.line(x,top+1,x+2,top+5,col);
+        }else if(!on)symbol(c,x,top,0,col);
+        if(!i&&on){
+            // The imprint stays on the first pad while the player crosses.
+            c.oval(x,y-15,6,6,Gold,139);
+            c.wash(x-4,y-10,9,7,Gold,120);c.h(x-3,y-16,6,Pearl);
+            for(int j=0;j<3;j++)c.h(x-6,y-6-((j*7+int(t*9))%16),13,0x49392f);
+            c.glow(x,y-14,21,Gold,62);
+        }
+    }
+    if(on)for(int j=0;j<14;j++){
+        float u=std::fmod((j/14.f)+t*.36f,1.f);
+        int x=ir(pair->ax+(pair->bx-pair->ax)*u);
+        int y=ir(pair->ay+(pair->by-pair->ay)*u-14-30*std::sin(u*Pi));
+        c.dot(x,y,Ice,190);
     }
 }
 void block(Canvas& c,const Game& g,const Platform& f){
@@ -788,10 +842,38 @@ void beast(Canvas& c,const Game& g){
         int u=ir(262+102*std::sin(t*.78f));
         int s=std::cos(t*.78f)>0?1:-1;
         if(g.attack.type!=Event::Rush||!g.attack.live())eel(c,u,y-8,s,t,false);
+    }else if(id==5){
+        for(int s:{-1,1})for(int j=0;j<6;j++){
+            int d=22+j*14,v=74+j*14;
+            int u=x+s*(d+58),h=v-26+ir(22*std::sin(t*2.6f+j*.3f));
+            c.poly({{x,89},{u,h-17},{u-s*28,h+31},{x,133}},j%2==0?0x685a50:0x4f4b48);
+            c.line(x,116,u,h-15,0xb69774);c.line(u,h-15,u-28*s,h+31,0x2b2027);
+            if(j%2==0)c.h(u-15,h,17,0x7f4333);
+        }
+        c.oval(x,94,31,41,0x17101b);c.oval(x,91,27,38,0xaaa184);
+        for(int s:{-1,1}){
+            eye(c,x+s*11,86,6,0xb62427,dir,1);
+            c.line(x+s*12,92,x+s*16,114,0x533434);
+            c.line(x+s*21,73,x+s*7,80,0x392129);
+        }
+        c.oval(x,112,8,12,0x0b0b16);teeth(c,x-6,104,4,3,1,0x895044);
+        c.v(x,58,41,0xd9bd8e);
+        c.oval(x,63,5,4,Red);
     }else colossus(c,240+ir(std::sin(t*.74f)*9),174+ir(std::sin(t)*3),t,alive,false);
 }
 void attacks(Canvas& c,const Game& g){
-    const auto& a=g.attack;if(a.type==Event::None)return;
+    const auto& a=g.attack;
+    if(g.room().boss==5 && g.fighting()){
+        int x=g.roomTime<1.35f?240:ir(a.x),y=g.roomTime<1.35f?54:ir(a.y);
+        c.glow(x,y,36,0xff413b,94);
+        c.poly({{x-7,y-10},{x+7,y-10},{x+9,y+11},{x+1,y+7},{x-9,y+11}},0xffddb1);
+        c.oval(x,y-7,7,7,0xe6c798);c.h(x-7,y-8,15,0x56131e);c.h(x-4,y-8,9,Blood);
+        c.v(x,y-6,9,0x823a32);
+        for(int j:{-1,1})c.line(x+3*j,y-2,x+j*13,y+ir(5*std::sin(g.playTime*9)),0xffb995);
+        c.glow(x,y-8,14,Blood,132);
+        return;
+    }
+    if(a.type==Event::None)return;
     int x=ir(a.x),y=ir(a.y),px=ir(a.pos());float t=g.playTime;
     if(!a.live()){
         if(a.type==Event::Roots){

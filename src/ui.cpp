@@ -120,7 +120,7 @@ void Renderer::menu(const Game& g){
             c.text(117,y,i?L"异潮挑战":L"故事模式",on?Gold:Bone,14,L,1);
             c.text(235,y,g.world[r.room].name,on?Pearl:Dim,14);
             wchar_t info[ 90];
-            std::swprintf(info,90,L"大钟 %d / 3    遗物 %d / 12    房间 %d / 40",bits(r.flags&Bells),bits(r.relics),bits(r.visited));
+            std::swprintf(info,90,L"大钟 %d / 3    遗物 %d / 12    房间 %d / %d",bits(r.flags&Bells),bits(r.relics),bits(r.visited),(r.flags&Post)?RoomCount:MainRooms);
             c.text(117,y+18,info,Dim);
         }
         nav(c,g,204);break;
@@ -195,7 +195,7 @@ void Renderer::hud(const Game& g){
     if(g.fighting()){
         c.wash(160,5,160,30,Black,189);
         c.text(240,7,BossNames[g.room().boss],0xffc190,14,C,2);
-        int n=g.room().pattern.n;
+        int n=g.room().steps();
         for(int i=0;i<n;i++){
             int x=240+i*14-n*7;
             c.rect(x,26,11,3,i<g.sequence?Gold:0x50313a);
@@ -205,8 +205,8 @@ void Renderer::hud(const Game& g){
         int alpha=ir(238*clampf(g.banner*2,0,1));
         c.wash(151,6,178,22,Black,alpha*2/3);
         c.text(240,10,g.room().name,Pearl,14,C,2,alpha);
-    }else if(g.currentKnot()){
-        int n=g.room().pattern.n;
+    }else if(g.currentKnot()||g.currentPair()){
+        int n=g.room().steps();
         for(int i=0;i<n;i++){
             int x=240+i*14-(n-1)*7;
             diamond(c,x,15,4,i<g.sequence?Ice:i==g.sequence?Gold:Subtle);
@@ -216,10 +216,13 @@ void Renderer::hud(const Game& g){
     auto target=g.nearTarget();
     auto k=g.currentKnot();
     bool ready=k&&d2(g.p.x,g.p.y-10,float(k->x),float(k->y))<sq(g.options().assist?64.f:47.f);
+    auto pads=g.currentPair();
+    bool imprint=pads&&g.standing(pads->ax,pads->ay)&&!g.charged();
+    ready=ready||imprint;
     if(target||ready){
-        const wchar_t* info=ready?L"敲铃":L"";
+        const wchar_t* info=imprint?L"留下残影":ready?L"敲铃":L"";
         if(!ready){
-            if(target.item)info=g.taken(*target.item)?L"回听":ItemNames[int(target.item->type)];
+            if(target.item)info=(g.taken(*target.item)&&target.item->type==Object::Bell)?L"回听":ItemNames[int(target.item->type)];
             else{
                 auto& d=g.room().exits[target.door];
                 info=!g.open(d)?L"查看门锁":target.door==2?L"上行":L"下行";
@@ -331,7 +334,7 @@ void Renderer::atlas(const Game& g){
     c.text(27,197,r.name,Pearl,14);
     c.text(133,199,ZoneNames[int(r.zone)],Dim);
     wchar_t str[96];
-    std::swprintf(str,96,L"房间 %02d / 40    遗物 %02d / 12",bits(a.visited),bits(a.relics));
+    std::swprintf(str,96,L"房间 %02d / %02d    遗物 %02d / 12",bits(a.visited),g.totalRooms(),bits(a.relics));
     c.text(452,199,str,Gold,12,R);
     c.text(27,218,L"当前目标",Teal);c.text(91,218,g.task(),Bone);
     if(a.seed){char seed[20];std::snprintf(seed,sizeof seed,"#%06u",a.seed);c.micro(449,222,seed,Gold,R);}
@@ -420,11 +423,11 @@ void Renderer::overlays(const Game& g){
         titleText(c,108,27,L"沿线电话","CONNECTED",264);
         int n=g.phoneCount();
         for(int i=0;i<n;i++){
-            int id=g.phone(i),y= 60+i*18;
+            int id=g.phone(i),y=58+i*16;
             bool selected=g.cursor==i;
             if(selected)selection(c,108,y-3,264,18);
             c.text(133,y,g.world[id].name,selected?Gold:Bone,12,L,1);
-            c.text(361,y,g.room().id==id?L"当前位置":ZoneNames[int(g.world[id].zone)],Dim,12,R);
+            c.text(361,y,g.room().id==id?L"当前位置":id==41&&!g.has(Letter)?L"新线路":ZoneNames[int(g.world[id].zone)],Dim,12,R);
         }
         if(n==1)c.text(240,116,L"进入其他电话所在的房间即可开通新线路",Dim,12,C);
         rule(c,106,208,268);
@@ -464,12 +467,14 @@ void Renderer::overlays(const Game& g){
         wchar_t text[92];
         std::swprintf(text,92,L"结局 %d / 3      遗物 %d / 12       返航 %u 次",bits(g.data.endings),bits(g.data.relics),g.data.wins);
         c.text(240,72,text,Dim,12,C);
-        for(int i=0;i<3;i++){
-            int top=100+i* 30;
-            bool known=(g.data.endings&bit(i))!=0;
+        for(int i=0;i<4;i++){
+            int top=96+i*23;
+            bool known=i==3?g.data.post!=0:(g.data.endings&bit(i))!=0;
             if(g.cursor==i)selection(c,86,top-4,312,24);
             c.text(111,top,known?EndingNames[i]:L"尚未解锁",g.cursor==i?Gold:known?Bone:Subtle,14,L,1);
-            if(known){
+            if(i==3){
+                c.text(378,top+2,known?L"番外来信":L"通关后沿线电话",Dim,12,R);
+            }else if(known){
                 char num[32];uint64_t ticks=g.data.records[0][i];
                 if(ticks)clockText(num,sizeof num,ticks);else std::snprintf(num,sizeof num,"--:--:--");
                 c.micro(378,top+5,num,Bone,R);
@@ -480,7 +485,7 @@ void Renderer::overlays(const Game& g){
     }
     case Mode::Credits:{
         fog(c,193);panel(c,62,18,356,235);
-        c.micro(240,36,"SUNKEN BELL   /   END",Amber,C,3);
+        c.micro(240,36,g.ending==3?"SUNKEN BELL   /   LETTER":"SUNKEN BELL   /   END",Amber,C,3);
         c.text(240,55,EndingNames[g.ending],Pearl,24,C,3);
         rule(c,104,94,272);
         char num[32];clockText(num,sizeof num,g.run().ticks);
@@ -489,7 +494,7 @@ void Renderer::overlays(const Game& g){
         std::swprintf(text,100,L"遗物 %d / 12      敲铃 %u      死亡 %u",bits(g.run().relics),g.run().rings,g.run().deaths);
         c.text(240,136,text,Bone,12,C);
         c.text(240,158,g.freshRecord?L"新的最佳时间":g.run().assisted?L"辅助潜水已开启":L"本次航行已记入档案",Teal,12,C);
-        c.text(240,184,L"谢谢你听到最后。原存档可以继续探索。",Dim,12,C);
+        c.text(240,184,g.has(Letter)?L"谢谢你听到最后。原存档可以继续探索。":L"通关后继续游戏，在电话中选择「夜间投递」进入番外。",Dim,12,C);
         rule(c,104,207,272);c.text(240,221,g.pad?L"A  返回标题":L"回车  返回标题",Gold,12,C);break;
     }
     default:break;

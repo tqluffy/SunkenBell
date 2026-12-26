@@ -39,7 +39,7 @@ struct Bytes {
             field(r.assisted);field(r.room);field(r.spawnX);field(r.spawnY);field(r.hp);
         }
         for(auto& row:p.records)for(auto& ticks:row)field(ticks);
-        field(p.endings);field(p.last);field(p.relics);field(p.wins);
+        field(p.endings);field(p.last);field(p.relics);field(p.wins);field(p.post);
         auto& s=p.opts;
         field(s.volume);field(s.brightness);field(s.assist);field(s.shake);
         field(s.clock);field(s.fps120);field(s.fullscreen);

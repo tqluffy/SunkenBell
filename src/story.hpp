@@ -15,11 +15,12 @@ struct Script {
     }
 };
 extern const Line Memories[MemoryCount];
-extern const Line Notes[15];
-extern const wchar_t* const EndingNames[3];
+extern const Line Notes[17];
+extern const wchar_t* const EndingNames[4];
 extern const wchar_t* const ItemNames[];
 extern const wchar_t* const StoryTitles[];
 Script newGameStory();
+Script postStory(int stage);
 Script foundStory(Object type,int id,int count);
 Script finishStory(int which);
 Script arenaStory(int boss,bool won);

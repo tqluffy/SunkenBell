@@ -381,6 +381,48 @@ void tower(Canvas& c,const Room& r,Dice& d,const Palette& a){
     }
     for(int i=0;i<6;i++)beam(c,85+i*48,0, 40+2,221, 15,0xf1c795,25);
 }
+void postOffice(Canvas& c,const Room& r,Dice& d,const Palette& a){
+    int m=r.motif;
+    Ink glow=m==3?0xbf3537:m==5?0x2490ba:0xd99150;
+    c.grad(0,0,W,H,0x0b101c,0x575153);
+    for(int i=0;i<7;i++){
+        int x=6+i*69;
+        if((m==1&&i==3)||(m==2&&i%2==0)||m==4){
+            arch(c,x+26,218,61,121,0x66656b,0x222531,true);
+            c.glow(x+25,136,75,glow,89,134);
+        }else{
+            iron(c,x,51,62,151,0x211d24,0x4b4743);
+            for(int j=0;j<22;j++){
+                int u=x+4+(j%2)*27,v=59+(j/2)*12;
+                auto color=d.range(0,2)?0x353138:0x42383b;
+                c.rect(u,v,26,11,color);
+                c.h(u+1,v,24,0x5e5248);c.h(u+7,v+5,11,0x140f17);c.h(u+8,v+7,9,0x75604b);
+                if(!d.range(0,10)){
+                    c.rect(u+3,v+4,19,9,0xb39270);
+                    c.line(u+3,v+4,u+12,v+9,0x634948);c.line(u+12,v+9,u+21,v+4,0x634948);
+                    c.rect(u+11,v+8,3,2,0x712a2c);
+                }
+            }
+        }
+    }
+    for(int i=0;i<5;i++)beam(c,134+i*83,0,-58,206,23,glow,47);
+    for(int i=0;i<3;i++){
+        int x=53+i*190,y=d.range(59,100);
+        c.v(x,0,y,Black);c.oval(x,y,13,4,a.dark);c.h(x-8,y+3,16,0xd9b783);
+        c.glow(x,y+8,38,glow,103);
+    }
+    for(int i=0;i<24;i++){
+        int x=d.range(0,W),y=d.range(197,225);
+        c.rect(x,y,17,11,0x66594c);c.h(x+1,y+1,14,0x92775e);
+        c.line(x,y,x+9,y+5,0x3f2b2d);c.line(x+9,y+5,x+16,y,0x3f2b2d);
+    }
+    if(m==1){
+        c.rect(162, 50,156, 30,Black);c.box(164,52,152,26,0x8a745d);
+        c.text(240,58,L"雾 汀 邮 政",0xe2c791,14,Align::Center,2);
+        c.glow(240,68, 90,glow, 60,32);
+    }
+    if(m==3||m==5)c.glow(m==3?100:380,123,178,glow,68);
+}
 void corners(Canvas& c,Dice& d,const Palette& a,int depth){
     for(int i=0;i<92;i++){
         int x=d.range(-12,W+12);
@@ -397,6 +439,7 @@ void Renderer::staticRoom(Canvas& c,const Room& r){
     Dice d{mix(uint32_t(13993+91*r.id))};
     c.grad(0,0,W,H,a.air,a.haze);
     switch(r.zone){
+    case Zone::Mail:postOffice(c,r,d,a);break;
     case Zone::Shore:shore(c,r,d,a);break;
     case Zone::Reed:reeds(c,r,d,a);break;
     case Zone::Kiln:kiln(c,r,d,a);break;
@@ -492,7 +535,23 @@ void Renderer::staticTitle(Canvas& c){
 
 void Renderer::staticEnding(Canvas& c,int id){
     Dice d{2437};
-    if(id==0){
+    if(id==3){
+        c.grad(0,0,W,H,0x15111c,0x70452f);
+        c.glow(227,105,191,0xe39851,138);
+        for(int x=0;x<W;x+=61){
+            c.v(x,0,H,0x261b23);c.v(x+1,0,H,0x52312c);
+            for(int j=0;j<19;j++)c.v(x+d.range(1,58),d.range(0,H),d.range(14,110),0x442529);
+        }
+        c.rect( 80+7,33,307,125,0x23171c);c.rect(85,29,307,125,0xb28a65);
+        c.rect( 90,33,297,116,0xc9a578);
+        for(int i=0;i<4;i++)c.h(115,49+i*7,d.range(94,154),0x86634d);
+        c.text(244, 80,L"寄给我女儿　乔禾",0x502c29,18,Align::Center,2);
+        c.ring(335,69, 20, 20,0x9e4936);
+        c.ring(335,69,17,17,0x9e4936);c.text(335,63,L"雾汀",0x9e4936,12,Align::Center);
+        c.line(151,121,170,105,0x5d382a);c.line(170,105,191,121,0x5d382a);
+        c.box(156,121,29,18,0x5d382a);c.box(171,129,7,10,0x5d382a);
+        for(int x:{212,219,226})c.oval(x,135,1,2,0x483237);
+    }else if(id==0){
         c.grad(0,0,W,H,0x130d20,0x76232b);c.glow(240,122,159,0xff5629,118);
         city(c,d,169,2,0x1a1223,0x461a2a,true);
         for(int x:{31,167,333,455}){
@@ -621,7 +680,9 @@ void Renderer::title(const Game& g,bool plain){
 }
 void Renderer::ending(const Game& g){
     auto& c=image;float t=g.uiTime;
-    if(g.ending==1){
+    if(g.ending==3){
+        for(int i=0;i<7;i++)c.dot(183+ir(3*std::sin(t+i)),118-int(std::fmod(t*6+i*3,17.f)),0x53392c,148);
+    }else if(g.ending==1){
         c.glow(240,80,34,Blood,ir(41+22*std::sin(t*1.2f)));
         c.oval(236+ir(6*std::sin(t)), 70+8,2,2,0x9c4741);
     }else{
@@ -677,6 +738,15 @@ void Renderer::ambient(const Game& g){
         if(i%13==0){c.glow(x,y,6,a.lamp,q);c.dot(x,y,a.lamp,q+80);}
         else c.dot(x,y,r.zone==Zone::Kiln?a.lamp:a.lit,q+19);
     }
+    if(r.zone==Zone::Mail){
+        for(int j=0;j<17;j++){
+            float s=t*(9+j%8)+j*29;
+            int x=19+(j*141)%439+ir(7*std::sin(s*.12f)),y=int(std::fmod(s,239.f));
+            int w=ir(2*std::sin(t*2+j));
+            c.line(x-2,y-w,x+2,y+w,0xffe4b6,157);
+            c.line(x-2,y+1-w,x+2,y+1+w,0xffe4b6,84);
+        }
+    }
     if(r.id==2){
         for(int j=0;j<3;j++){
             int x=210+30*j;bool on=g.has(uint32_t(West)<<j);
@@ -712,6 +782,7 @@ void Renderer::stage(const Game& g){
     for(int i=0;i<4;i++)door(c,g,r.exits[i],i);
     for(auto& b:r.floors)block(c,g,b);
     for(auto& v:r.items)object(c,g,v);
+    if(r.pairs.n)relay(c,g);
     for(int i=0;i<r.knots.n;i++)knot(c,g,r.knots[i],i);
     for(auto& v:r.traps)trap(c,g,v);
     attacks(c,g);sparks(c,g);actor(c,g);foreground(g);

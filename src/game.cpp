@@ -14,12 +14,12 @@ bool validProfile(const Profile& data){
     if(o.volume<0||o.volume>10||o.brightness<0||o.brightness>4 ||
        unsigned(o.assist)>1||unsigned(o.shake)>1||unsigned(o.clock)>1||
        unsigned(o.fps120)>1||unsigned(o.fullscreen)>1||data.last>1||
-       data.endings>7||data.relics>=bit(MemoryCount))return false;
+       data.endings>7||data.post>1||data.relics>=bit(MemoryCount))return false;
     uint64_t phoneMask=0;for(int i:Phones)phoneMask|=bit(i);
     for(int i=0;i<2;i++){
         const auto& r=data.runs[i];
         if(r.active>1||r.seed>999999||(r.active && ((r.seed!=0)!=(i!=0)))||
-           r.flags>=128||r.relics>=bit(MemoryCount)||r.assisted>1||
+           r.flags>=2048||r.relics>=bit(MemoryCount)||r.assisted>1||
            r.room<0||r.room>=RoomCount||r.spawnX<4||r.spawnX>W-4||
            r.spawnY<44||r.spawnY>Ground||r.hp<0||r.hp>10||
            (r.visited&~RoomMask)||(r.phones&~phoneMask)||(r.solved&~RoomMask))return false;
@@ -62,7 +62,8 @@ bool Game::taken(const Item& item)const{
     switch(item.type){
     case Object::Boot:return has(Boot);
     case Object::Lung:return has(Lung);
-    case Object::Bell:case Object::Lever:return has(item.id);
+    case Object::Bell:case Object::Lever:case Object::Stamp:return has(item.id);
+    case Object::Letter:return has(Letter);
     case Object::Memory:return (run().relics&bit(item.id))!=0;
     default:return false;
     }
@@ -88,7 +89,7 @@ Target Game::nearTarget()const{
         best=distance;return true;
     };
     for(auto& item:room().items){
-        if(taken(item) && item.type!=Object::Bell)continue;
+        if(taken(item) && item.type!=Object::Bell && item.type!=Object::Letter)continue;
         if(near(float(item.x),float(item.y)))result={&item,-1};
     }
     for(int i=2;i<=3;i++){
@@ -100,7 +101,12 @@ Target Game::nearTarget()const{
 const Knot* Game::currentKnot()const{
     return !cleared() && sequence<room().pattern.n ? &room().knots[room().pattern[sequence]]:nullptr;
 }
+const Pair* Game::currentPair()const{
+    return !cleared()&&sequence<room().pairs.n?&room().pairs[sequence]:nullptr;
+}
 const wchar_t* Game::task()const{
+    if(currentPair())return charged()?L"别再敲铃，赶到青色踏板上":L"站上金色踏板敲铃，再去踩青色踏板";
+    if(has(Post)&&!has(Letter)&&room().id<MainRooms)return L"在任意沿线电话选择「夜间投递」";
     if(fighting())return L"避开红光，靠近亮起的铃桩敲铃";
     if(currentKnot())return L"按亮起的次序，靠近铃桩敲铃";
     if(room().id==10&&!has(West))return L"唤醒病房中央的大钟";
@@ -163,7 +169,7 @@ void Game::enter(int id,int x,int y,bool announce){
         if(y==f.y && x>=f.x && x<f.x+f.w)p.on=i;
     }
     for(auto& pt:particles)pt.ttl=0;
-    if(cleared())sequence=room().pattern.n;
+    if(cleared())sequence=room().steps();
     for(auto& item:room().items)if(item.type==Object::Phone){
         run().phones|=bit(id);run().hp=hpMax();
     }
@@ -176,6 +182,9 @@ void Game::wakeRoom(bool first){
         return;
     }
     if(room().id==39 && first){talk(recalledStory(4));return;}
+    if(room().id==41 && first){talk(postStory(0));return;}
+    if(currentPair()){teach(L"站上金色踏板敲铃，再赶到青色踏板。途中别再敲",5);return;}
+    if(room().id==39 && has(Post)&&!has(Letter)){teach(L"新线路已开通。返回司铃台的电话，选择「夜间投递」",8);return;}
     if(!first && room().id>2)return;
     switch(room().id){
     case 0:teach(L"移动越过浮桥，长按跳跃可以跳得更远",8);break;
@@ -202,7 +211,10 @@ void Game::confirm(Question q){
 void Game::finish(int id,bool replay){
     ending=id;fromArchive=replay;script=finishStory(id);pageAt=0;
     freshRecord=false;
-    if(!replay){
+    if(!replay&&id==3){
+        data.post=1;give(Letter);
+    }else if(!replay){
+        give(Post);run().phones|=bit(41);
         data.endings|=(1u<<id);data.wins++;mark();
         uint64_t& record=data.records[slot][id];
         if(!run().assisted&&(!record||run().ticks<record)){record=run().ticks;freshRecord=true;}
@@ -383,9 +395,9 @@ void Game::menu(Input in){
         if(modeTime>.45f&&(ok||cancel))returnToTitle();
         break;
     case Mode::Archive:
-        progress(dy?dy:dx,3);
+        progress(dy?dy:dx,4);
         if(cancel)setMode(Mode::Title,3);
-        else if(ok && (data.endings&bit(cursor)))finish(cursor,true);
+        else if(ok && (cursor==3?data.post!=0:(data.endings&bit(cursor))!=0))finish(cursor,true);
         break;
     default:break;
     }
@@ -418,6 +430,8 @@ void Game::play(Input in){
         if(in.tap(Use)||(target.door==2&&in.tap(Up))||(target.door==3&&in.tap(Down)))interact(target);
     }
     if(mode!=Mode::Playing || before!=room().id)return;
+    if(currentPair())relays();
+    if(win>0)return;
     hazards();
     if(fighting()&&mode==Mode::Playing)boss();
 }
@@ -486,6 +500,7 @@ void Game::move(Input in){
         float prev=p.y;
         if(p.on<0){
             p.vy=std::min(p.vy+Step*785.f,396.f);p.y+=p.vy*Step;
+            if(p.y<30.f){p.y=30.f;p.vy=std::max(0.f,p.vy);}
             if(p.vy>=0 && !p.drop){
                 int hit=-1;float top=1000;
                 for(int i=0;i<floors.n;i++){
@@ -550,6 +565,13 @@ void Game::chime(){
             hunter={float(t.x),float(t.y),p.x,p.y-9,2.65f};sound(Sfx::Maw,hunter.x);
         }
     }
+    if(auto pair=currentPair()){
+        if(standing(pair->ax,pair->ay)){
+            ring.echo=sequence;
+            sound(Sfx::Chord,p.x,sequence+1);burst(p.x,p.y-7,Fx::Note,16);
+            message(L"留下残影，踩上青色踏板",1.6f);
+        }else if(standing(pair->bx,pair->by))message(L"残影必须留在金色踏板上");
+    }
     auto k=currentKnot();
     if(!k)return;
     float range=options().assist?64.f:47.f;
@@ -564,6 +586,15 @@ void Game::chime(){
         }
     }
 }
+void Game::relays(){
+    if(!charged())return;
+    auto pair=currentPair();
+    if(!standing(pair->bx,pair->by))return;
+    ring.echo=-1;++sequence;beat=.68f;shake=1.55f;flash=.061f;
+    sound(Sfx::Chord,p.x,sequence+3);
+    burst(p.x,p.y-4,Fx::Spark,22,94);
+    if(sequence==room().pairs.n)solve();else message(L"回声吻合。下一对踏板已亮起",1.6f);
+}
 void Game::solve(){
     run().solved|=bit(room().id);mark();
     sound(Sfx::Seal);signal=1.f;
@@ -571,7 +602,8 @@ void Game::solve(){
         win=1.15f;shake=5;flash=.14f;p.invul=2;
         burst(240,125,Fx::Note,67,185);sound(Sfx::Win);
         run().hp=hpMax();attack=Attack{};
-    }else{message(room().id==35||room().id==37?L"锁链已松开，去扳动尽头的拉杆":L"封锁解除");}
+    }else if(room().id==43||room().id==45)message(L"封蜡已打开，取回邮戳");
+    else{message(room().id==35||room().id==37?L"锁链已松开，去扳动尽头的拉杆":L"封锁解除");}
 }
 void Game::interact(Target target){
     if(!target)return;
@@ -600,6 +632,12 @@ void Game::interact(Target target){
     case Object::Lever:
         if(!cleared()){message(L"拉杆被锁住了，先敲响所有铃桩");sound(Sfx::Lock);break;}
         give(it.id);talk(foundStory(it.type,it.id,bits(run().flags&Fuses)));found=true;break;
+    case Object::Stamp:
+        if(!cleared()){message(L"先完成两对踏板");sound(Sfx::Lock);break;}
+        give(it.id);talk(foundStory(it.type,it.id,bits(run().flags&Stamps)));found=true;break;
+    case Object::Letter:
+        if(!cleared()){message(L"先避开复写员，解开信封");sound(Sfx::Lock);break;}
+        finish(3);break;
     case Object::Note:case Object::Home:
         talk(foundStory(it.type,it.id,bits(run().relics)));sound(Sfx::Page);break;
     case Object::Sever:confirm(Question::Sever);break;
@@ -614,7 +652,7 @@ void Game::useDoor(int dir){
     const auto& d=room().exits[dir];
     if(d.target<0)return;
     if(!open(d)){
-        message(requirement(d.need,run().flags));sound(Sfx::Lock);doorWait=1.f;return;
+        message((d.need&Solved)&&currentPair()?L"先让残影和自己分别踩住两块踏板":requirement(d.need,run().flags));sound(Sfx::Lock);doorWait=1.f;return;
     }
     auto& dest=world[d.target];
     int entry=dest.via(room().id);
@@ -670,6 +708,18 @@ void Game::hazards(){
 }
 void Game::boss(){
     auto& a=attack;int id=room().boss;
+    if(id==5){
+        if(roomTime<1.35f){a.x=240;a.y=54;return;}
+        float dx=p.x-a.x,dy=(p.y-11)-a.y;
+        float delta=std::sqrt(dx*dx+dy*dy);
+        float speed=(options().assist?34.f:54.f)+sequence*9.f+(run().seed?9.f:0.f);
+        if(p.invul>0)speed*=.35f;
+        if(delta>1){a.x+=dx*speed*Step/delta;a.y+=dy*speed*Step/delta;}
+        if(delta<16.f && p.invul<=0 && p.dashing<=0){
+            hurt(p.x<a.x?-1:1);a.x=240;a.y=54;sound(Sfx::Page);
+        }
+        return;
+    }
     if(a.type==Event::None){
         fade(a.delay);if(a.delay>0)return;
         int kind=id;

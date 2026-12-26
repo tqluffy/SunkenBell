@@ -44,7 +44,7 @@ struct Run {
 struct Profile {
     Run runs[2]{};
     uint64_t records[2][3]{};
-    uint32_t endings=0, last=0, relics=0, wins=0;
+    uint32_t endings=0, last=0, relics=0, wins=0, post=0;
     Settings opts{};
 };
 static_assert(std::is_trivially_copyable_v<Profile>);
@@ -59,6 +59,7 @@ struct Player {
 };
 struct Pulse {
     float x=0,y=0,life=0,cool=0,reveal=0;
+    int echo=-1;
 };
 struct Hunter {
     float x=0,y=0,targetX=0,targetY=0,time=0;
@@ -128,6 +129,11 @@ struct Game {
     bool isPlayView()const;
     Target nearTarget()const;
     const Knot* currentKnot()const;
+    const Pair* currentPair()const;
+    bool charged()const{return currentPair() && ring.reveal>0 && ring.echo==sequence;}
+    bool standing(int x,int y)const{return p.on>=0 && std::abs(p.x-x)<=20 && std::abs(p.y-y)<=4;}
+    int totalRooms()const{return has(Post)?RoomCount:MainRooms;}
+    void relays();
     void init(const Profile& profile,uint32_t dailyKey,uint32_t randomSeed);
     void tick(Input in);
     void enter(int id,int x,int y,bool announce=true);

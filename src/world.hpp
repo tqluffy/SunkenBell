@@ -6,7 +6,7 @@
 
 namespace tide {
 constexpr int W=480, H=270, Ground=218, Water=244;
-constexpr int RoomCount=40, MemoryCount=12, TelCount=8;
+constexpr int MainRooms=40, RoomCount=46, MemoryCount=12, TelCount=9;
 constexpr float Pi=3.141592654f, Tau=Pi*2.f;
 constexpr float Step=1.f/120.f;
 constexpr uint64_t bit(int i){ return uint64_t(1)<<i; }
@@ -35,17 +35,18 @@ template<typename T,int N> struct List {
     const T* begin()const{return values;} const T* end()const{return values+n;}
 };
 
-enum class Zone : uint8_t { Shore, Reed, Kiln, Deep, Tower, Sky };
+enum class Zone : uint8_t { Shore, Reed, Kiln, Deep, Tower, Sky, Mail };
 enum class Kind : uint8_t { Land, Grate, Echo, Lift, Drift };
 enum class Object : uint8_t {
-    Phone, Boot, Lung, Bell, Memory, Lever, Note, Sever, Signal, Home
+    Phone, Boot, Lung, Bell, Memory, Lever, Note, Sever, Signal, Home, Stamp, Letter
 };
 enum class Danger : uint8_t { Thorn, Steam, Ray, Wisp, Listener, Jaw, Tide };
 enum class Dir : int { Left=0, Right=1, Up=2, Down=3 };
 enum Flag : uint32_t {
     Boot=1, Lung=2, West=4, East=8, Abyss=16, FuseL=32, FuseR=64,
     Tools=Boot|Lung, Bells=West|East|Abyss, Fuses=FuseL|FuseR,
-    Solved=128, Defeated=256
+    Post=128, RedStamp=256, BlueStamp=512, Stamps=RedStamp|BlueStamp, Letter=1024,
+    Solved=2048, Defeated=4096
 };
 struct Platform {
     int x, y, w;
@@ -58,6 +59,7 @@ Location position(const Platform& b,float time);
 struct Item { int x,y; Object type; int id; };
 struct Trap { int x,y; Danger type; int reach; float phase; };
 struct Knot { int x,y; };
+struct Pair { int ax,ay,bx,by; };
 struct Door {
     int target=-1, x=0,y=Ground;
     uint32_t need=0;
@@ -72,9 +74,11 @@ struct Room {
     List<Item,10> items;
     List<Trap,12> traps;
     List<Knot,5> knots;
-    int boss=0; // 1..4
+    List<Pair,4> pairs;
+    int boss=0; // 1..5
     List<int,10> pattern;
     bool mirrored=false;
+    int steps()const{return pattern.n+pairs.n;}
     const Door& exit(Dir d)const{return exits[int(d)];}
     int via(int target)const {
         for (int i=0;i<4;i++) if(exits[i].target==target)return i;
@@ -91,6 +95,6 @@ extern const int Phones[TelCount];
 extern const int Relics[MemoryCount];
 extern const wchar_t* const ZoneNames[];
 extern const wchar_t* const BossNames[];
-constexpr int bossRoom(int index){return index==1?9:index==2?19:index==3?32:38;}
+constexpr int bossRoom(int index){return index==1?9:index==2?19:index==3?32:index==4?38:44;}
 inline int bits(uint64_t v){int n=0;while(v){v&=v-1;n++;}return n;}
 } // namespace tide

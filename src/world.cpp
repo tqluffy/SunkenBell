@@ -2,10 +2,10 @@
 #include <initializer_list>
 
 namespace tide {
-const int Phones[TelCount]={2,6,10,16,20,28,33,36};
+const int Phones[TelCount]={2,6,10,16,20,28,33,36,41};
 const int Relics[MemoryCount]={1,4,11,23,14,21,25,27,26,30,31,34};
-const wchar_t* const ZoneNames[]={L"雾汀渡口",L"倒生温室",L"余烬机房",L"无声街市",L"逆潮钟楼",L"潮上"};
-const wchar_t* const BossNames[]={L"",L"缝嘴花母",L"喘息炉心",L"白灯游列",L"万口之钟"};
+const wchar_t* const ZoneNames[]={L"雾汀渡口",L"倒生温室",L"余烬机房",L"无声街市",L"逆潮钟楼",L"潮上",L"死信邮局"};
+const wchar_t* const BossNames[]={L"",L"缝嘴花母",L"喘息炉心",L"白灯游列",L"万口之钟",L"复写员"};
 
 Location position(const Platform& p,float t){
     float s=p.travel?(.5f-.5f*std::cos(t*Tau/p.period))*p.travel:0;
@@ -39,6 +39,7 @@ struct Builder {
     void paper(int i,int x,int y){item(Object::Memory,x,y,i);}
     void phone(int x){item(Object::Phone,x,Ground);}
     void knot(int x,int y){r->knots.add({x,y});}
+    void pair(int ax,int ay,int bx,int by){r->pairs.add({ax,ay,bx,by});}
     void order(std::initializer_list<int> seq,int boss=0){
         r->boss=boss;
         for(int step:seq) r->pattern.add(step);
@@ -195,6 +196,35 @@ struct Builder {
         land(0,W);bar(132,173,56);bar(203,135,74);bar(291,173,56);
         item(O::Sever, 60,Ground);item(O::Signal,420,Ground);item(O::Home,240,135);
 
+        // The post office opens on the same save after a first ending.
+        // Brass pressure plates are paired. The first needs a ringing echo,
+        // the second needs a living diver. Another chime moves the echo.
+        room(40,-5,2,Z::Mail,0,L"退信窗口");
+        ends(118,365);land(204,276,182);bar(318,143,66);veil(98,101,69);
+        pair(350,143,135,101);item(O::Note,412,Ground,15);
+        room(41,-4,2,Z::Mail,1,L"夜间投递");
+        land(0,W);bar(112,172,73);bar(202,131,74);bar(290,172,75);
+        phone(241);item(O::Note,95,Ground,16);
+        room(42,-3,2,Z::Mail,2,L"称重间");
+        ends(94,381);bar(128,169,58);veil(278,137,51);bar(353,84,59);
+        lift(202,132,48,-68,3.6f);pair(156,169,384,84);
+        listen(73,58);item(O::Note,53,Ground,15);
+        room(43,-5,3,Z::Mail,3,L"红墨档案");
+        ends(121,373);bar(174,143,65);bar(299,184,53);
+        veil(62,94,63);veil(311,84,59);pair(204,143,343,84);pair(324,184,93,94);
+        trap(D::Ray,130,173,169,1.1f);
+        item(O::Stamp,407,Ground,RedStamp);
+        room(44,-4,3,Z::Mail,4,L"无人签收");
+        land(0,W);bar(55,149,65);bar(205,106, 70);bar(362,149,65);
+        veil(131, 70+8,46);veil(302, 70+8,46);
+        pair(85,149,394,149);pair(240,106,144,78);pair(394,149,85,149);r->boss=5;
+        item(O::Letter,240,Ground);
+        room(45,-3,3,Z::Mail,5,L"蓝墨档案");
+        ends(110,362);land(185,274,183);bar(84,129, 60);bar(335,123,65);
+        veil(201,91,73);pair(365,123,112,129);pair(227,183,241,91);
+        listen(171,60);jaw(142,129,1.13f);
+        item(O::Stamp, 60,Ground,BlueStamp);
+
         across(0,1);across(1,24,Tools);
         shaft(2,240,Ground,1,423,Ground);
         across(3,2);across(4,3);across(5,4);across(6,5,0,Solved);
@@ -217,6 +247,11 @@ struct Builder {
         across(35,36);across(36,37);
         shaft(38,36,Ground,36,240,106,0,Fuses);
         shaft(39,162,Ground,38,439,Ground,0,Defeated);
+        shaft(23,421,Ground,41,390,Ground,Post,Post);
+        across(40,41);across(41,42);
+        shaft(40,58,Ground,43, 50+2,Ground,Solved);
+        shaft(42,429,Ground,45,427,Ground,Solved);
+        across(43,44,Stamps);across(44,45,0,Stamps);
     }
 };
 } // namespace
@@ -242,10 +277,11 @@ void World::build(uint32_t runSeed){
             }
             for(auto& s:r.items)s.x=W-s.x;
             for(auto& k:r.knots)k.x=W-k.x;
+            for(auto& p:r.pairs){p.ax=W-p.ax;p.bx=W-p.bx;}
             for(int j=2;j<4;j++)r.exits[j].x=W-r.exits[j].x;
         }
         for(auto& t:r.traps)t.phase+=rng.unit()*2.7f;
-        if(r.boss){
+        if(r.boss && r.pattern.n){
             for(int i=0;i<r.pattern.n;i++){
                 int k;
                 do { k=rng.range(0,r.knots.n-1); }while(i && k==r.pattern[i-1]);

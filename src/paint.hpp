@@ -108,6 +108,7 @@ void object(Canvas& c,const Game& g,const Item& v);
 void door(Canvas& c,const Game& g,const Door& v,int dir);
 void knot(Canvas& c,const Game& g,const Knot& k,int idx);
 void block(Canvas& c,const Game& g,const Platform& f);
+void relay(Canvas& c,const Game& g);
 void trap(Canvas& c,const Game& g,const Trap& v);
 void attacks(Canvas& c,const Game& g);
 void sparks(Canvas& c,const Game& g);

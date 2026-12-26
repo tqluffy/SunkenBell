@@ -16,7 +16,7 @@ const Line Memories[MemoryCount]={
     {L"断掉的背带",L"那天她把我推进最后一扇车门。",L"我握着她的书包带。车开了，手里只剩这一截。"},
     {L"铁锈里的字",L"铜壁背面，刻着一个歪歪扭扭的「乔禾」。",L"这么多年，原来她也在找我。"}
 };
-const Line Notes[15]={
+const Line Notes[17]={
     {L"漂流瓶",L"雾汀的钟从来不报时。每当有人在海里走失，",L"家里人就来摇一下。听见回声，才好办丧事。"},
     {L"潜水札记",L"敲响手铃，水雾中就会现出旧时的路。",L"路会消散。再敲一次，能让它多留一会儿。"},
     {L"值班墙报",L"西边修枝人有一双冲刺靴。东边潜具库有气囊。",L"两件都拿到，就能从检票口往东进入无声街市。"},
@@ -31,10 +31,12 @@ const Line Notes[15]={
     {L"旧潜水图",L"竖井下的钟表铺还有电话。",L"往西是终点站。往东的戏院里，曾经住过一对姐妹。"},
     {L"停摆的钟",L"所有指针都停在三点十七分。",L"小穗打来电话的时候，我床头的闹钟也是这个点。"},
     {L"认领簿",L"第十二行，登记者乔穗，失物为「我姐姐」。",L"认领日期一栏里有两个很小的手指印。"},
-    {L"司铃人的交代",L"把东西两座配重放下来，再上钟腹。",L"天线上可以接通广播，也可以剪断海缆。自己选。"}
+    {L"司铃人的交代",L"把东西两座配重放下来，再上钟腹。",L"天线上可以接通广播，也可以剪断海缆。自己选。"},
+    {L"投递须知",L"站在金色踏板上敲铃，把自己的残影留在那里。",L"趁回声没有散去，踩上青色踏板。中途别再敲铃。"},
+    {L"投递簿   /   九月十七日",L"死信一封。收件人，乔禾。寄件人，乔建川。",L"红蓝两枚邮戳不全，暂存地下室。值夜班的字迹是爹的。"}
 };
-const wchar_t* const EndingNames[]={L"借来的声音",L"长夜值守",L"两声，回家"};
-const wchar_t* const ItemNames[]={L"沿线电话",L"取走潮行靴",L"取走浮鳔",L"唤醒大钟",L"拾取遗物",L"松开配重",L"查看",L"剪断海缆",L"接通广播",L"触摸铃架"};
+const wchar_t* const EndingNames[]={L"借来的声音",L"长夜值守",L"两声，回家",L"死信邮局"};
+const wchar_t* const ItemNames[]={L"沿线电话",L"取走潮行靴",L"取走浮鳔",L"唤醒大钟",L"拾取遗物",L"松开配重",L"查看",L"剪断海缆",L"接通广播",L"触摸铃架",L"取回邮戳",L"拆开来信"};
 const wchar_t* const StoryTitles[]={L"来自海床的电话",L"温室的钟",L"机房的钟",L"街市的钟",L"到达天线"};
 
 Script newGameStory(){
@@ -42,6 +44,19 @@ Script newGameStory(){
     s.add(L"乔禾   /   潜水记录",L"雾汀沉进海里十七年了。昨天凌晨三点十七分，",L"我接到一通电话。来电号码是我小时候的家。");
     s.add(L"电话里的孩子",L"「姐，最后一班船是不是快开了？」",L"「你把三口钟都敲响，我就知道往哪儿游了。」");
     s.add(L"乔禾",L"报失踪那年，小穗九岁。",L"我带上爹的手铃，把潜水绳系在了老渡口。");
+    return s;
+}
+Script postStory(int stage){
+    Script s;
+    if(stage==0){
+        s.add(L"夜间投递",L"天线背面多了一根线。电话里，传来盖章的声音。",L"有人读出了我的名字。是那个教我写字的人。");
+        s.add(L"值班员",L"「乔禾，有你一封信。搁了十七年。」",L"「东西两边的档案室各收着一枚邮戳。带到地下室来。」");
+        s.add(L"投递须知",L"站在金色踏板上敲铃，留下残影。",L"回声消散前，自己站上青色踏板。途中不要再敲。");
+    }else if(stage==1){
+        s.add(L"红墨邮戳",L"印章上刻着半座小小的屋子。爹的字。",L"他从前替人写信，写完总要画上这么一座小屋。");
+    }else{
+        s.add(L"蓝墨邮戳",L"另外半座屋子，旁边有两个小点。",L"那是我和小穗掉下的两颗门牙。爹说这样才认得路。");
+    }
     return s;
 }
 Script foundStory(Object type,int id,int count){
@@ -72,6 +87,10 @@ Script foundStory(Object type,int id,int count){
         s.pages[s.count++]=Memories[id];
         if(count%4==0)s.add(L"遗物   /   心跳",L"有一小段回忆回到了该在的地方。",count==12?L"体力上限提升。去天线的铃架前，敲出回家的暗号。":L"体力上限提升，潜水衣已修复。");
         break;
+    case Object::Stamp:
+        s=postStory(id==RedStamp?1:2);
+        if(count==2)s.add(L"地下室",L"两枚邮戳拼在一起，成了一间完整的房子。",L"档案室之间的门打开了。里面有东西在翻动信纸。");
+        break;
     case Object::Note:s.pages[s.count++]=Notes[id];break;
     case Object::Home:
         if(count<12)s.add(L"一对凹痕",L"铜铃上有两道很小的凹痕，像是什么人留下的记号。",L"记忆还不完整。找齐十二件遗物，也许我就能想起来。");
@@ -87,11 +106,13 @@ Script arenaStory(int boss,bool won){
         if(boss==1)s.add(L"缝嘴花母",L"花苞全开了。每一朵里头，都有一颗乳牙。",L"藤蔓松开了东边病房的门。");
         if(boss==2)s.add(L"喘息炉心",L"炉膛咳出一把铜钥匙。",L"钥匙上拴着的电线，一直伸向西边的广播室。");
         if(boss==3)s.add(L"白灯游列",L"白光从身边擦过去。玻璃后面全是空座位。",L"东边的失物招领处亮起了一盏灯。");
+        if(boss==5)s.add(L"复写员",L"它摊开两手，露出一对蓝色的邮戳。",L"所有没能寄出的信，像雪片一样落下来。");
         if(boss==4)s.add(L"万口之钟",L"无数个声音终于松开了我的喉咙。",L"最后一个消失的，是我自己的。右侧升降机通向天线。");
     }else{
         if(boss==1)s.add(L"缝嘴花母",L"花根在我脚下游动。它在等我站定。",L"避开红色预兆，靠近发亮的铃桩敲铃，跟着光走。");
         if(boss==2)s.add(L"喘息炉心",L"炉膛开始吸气。铁板上浮出一道红光。",L"跳过热浪。靠近亮起的铃桩，用手铃让炉子哑火。");
         if(boss==3)s.add(L"白灯游列",L"车灯从水里照过来。我看见车头有两排牙齿。",L"别站在灯光的轨迹上。追着发亮的铃桩敲铃。");
+        if(boss==5)s.add(L"复写员",L"「两枚邮戳，两个人。哪一个才是真的乔禾？」",L"完成三对踏板。避开追着你走的纸人，别碰它。");
         if(boss==4)s.add(L"万口之钟",L"「姐姐，你怎么也学会不说话了？」",L"钟声会从三个方向逼近。敲响发亮的铃桩，直到它安静。");
     }
     return s;
@@ -105,7 +126,12 @@ Script recalledStory(int id){
 }
 Script finishStory(int which){
     Script s;
-    if(which==0){
+    if(which==3){
+        s.add(L"乔建川   /   致乔禾",L"「阿禾，车门关上的时候，你没松手。",L"是我拿修网的刀，割断了你妹妹的书包带。」");
+        s.add(L"信纸第二页",L"「车再不开，一车人都走不了。",L"你们两个，一个怪自己没抓稳，一个怪自己没上车。」");
+        s.add(L"信纸第三页",L"「我不晓得这封信能寄到哪里。",L"你要是见到妹妹，替我告诉她，爹没怪过她。」");
+        s.add(L"落款下面",L"有一座画歪的小屋。两个点旁边，添了第三个点。",L"我找了支铅笔，替他把烟囱里那一缕烟补上了。");
+    }else if(which==0){
         s.add(L"接通",L"「雾汀最后一班渡船，就要开了。」",L"我把话筒递给她。有人从另一边紧紧握住我的手。");
         s.add(L"次日清晨",L"救援船只捞到一件空潜水衣。",L"沿海的每一部电话，都在凌晨三点十七分响过一次。");
         s.add(L"未接来电   /   乔禾",L"「我回来了。能不能，帮我开一下门？」");
@@ -121,6 +147,14 @@ Script finishStory(int which){
     return s;
 }
 const wchar_t* objective(uint32_t f,int room){
+    if(room>=MainRooms){
+        if(f&Letter)return L"旧信已经送达，电话仍可通往小镇";
+        if(room==44)return L"用两枚邮戳领取父亲的信";
+        if((f&Stamps)==Stamps)return L"从红墨或蓝墨档案室前往无人签收处";
+        if(f&RedStamp)return L"前往邮局东侧的蓝墨档案室";
+        if(f&BlueStamp)return L"前往邮局西侧的红墨档案室";
+        return L"分别取回邮局东西两侧的邮戳";
+    }
     if(room==39)return L"决定雾汀最后一次广播的内容";
     if(room==38)return L"顺着亮光敲响铃桩，登上天线";
     if((f&Fuses)==Fuses)return L"从司铃台上方进入钟腹";
@@ -143,9 +177,11 @@ const wchar_t* objective(uint32_t f,int room){
 }
 const wchar_t* requirement(uint32_t need,uint32_t have){
     uint32_t v=need&~have;
+    if(v&Post)return L"通关之后，沿线电话会多出一座邮局";
+    if(v&Stamps)return L"需要红墨、蓝墨两枚邮戳";
     if(v&Solved)return L"先依次敲响发光的铃桩";
     if(v&Defeated)return L"先让这里的守卫安静";
-    if(need==Bells)return L"还需唤醒三座大钟中的其余几座";
+    if(need==Bells)return L"唤醒温室、机房和街市的三口钟";
     if(need==Fuses)return L"先放下司铃台两边的配重";
     if(need==Tools && v==Tools)return L"需要潮行靴和浮鳔";
     if(v&Boot)return L"需要温室里的潮行靴";
