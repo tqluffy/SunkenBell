@@ -15,6 +15,7 @@ bool validProfile(const Profile& data){
        unsigned(o.assist)>1||unsigned(o.shake)>1||unsigned(o.clock)>1||
        unsigned(o.fps120)>1||unsigned(o.fullscreen)>1||data.last>1||
        data.endings>7||data.post>1||data.relics>=bit(MemoryCount))return false;
+    for(auto n:data.bestSeeds)if(n>999999)return false;
     uint64_t phoneMask=0;for(int i:Phones)phoneMask|=bit(i);
     for(int i=0;i<2;i++){
         const auto& r=data.runs[i];
@@ -74,7 +75,7 @@ int Game::phone(int index)const{
 }
 bool Game::pauseable()const{return mode==Mode::Playing||mode==Mode::Phone||mode==Mode::Map||mode==Mode::Journal;}
 bool Game::isPlayView()const{
-    if(mode==Mode::Title||mode==Mode::Seed||mode==Mode::Continue||mode==Mode::Archive||mode==Mode::Credits)return false;
+    if(mode==Mode::Title||mode==Mode::Seed||mode==Mode::Continue||mode==Mode::Archive||mode==Mode::About||mode==Mode::Credits)return false;
     if(mode==Mode::Options||mode==Mode::Manual)return previous==Mode::Pause;
     if(mode==Mode::Confirm)return question!=Question::Exit&&question!=Question::Replace;
     if(mode==Mode::Ending)return false;
@@ -158,7 +159,7 @@ void Game::enter(int id,int x,int y,bool announce){
     run().spawnX=x;run().spawnY=y;
     playTime=float(run().ticks%720000)/120.f;
     roomTime=0;freeze=0;shake=0;flash=0;travel=.32f;banner=announce?2.55f:0;
-    toastTime=hintTime=win=signal=beat=homeTap=0;
+    toastTime=hintTime=win=signal=beat=homeTap=apparition=0;
     sequence=attackNo=homeCount=0;doorWait=.28f;
     hunter=Hunter{};attack=Attack{};attack.delay=1.35f;
     p=Player{};p.x=p.safeX=float(x);p.y=p.safeY=float(y);
@@ -180,6 +181,17 @@ void Game::wakeRoom(bool first){
     if(fighting()){
         if(first)talk(arenaStory(room().boss,false));
         return;
+    }
+    if(room().id==2){
+        int n=bits(run().flags&Bells);
+        if(n&&!(run().seen&bit(12+n))){
+            run().seen|=bit(12+n);
+            Script s;
+            if(n==1)s.add(L"没有拿起的听筒",L"「姐姐，你现在是一个人吗？」",L"「那为什么我听得见两个人在喘气？」");
+            if(n==2)s.add(L"没有拿起的听筒",L"我按住胸口。电话里的心跳却没有慢下来。",L"它问我，能不能把头盔借给它戴一下。");
+            if(n==3)s.add(L"没有拿起的听筒",L"「别让水里那个孩子跟着你上来，姐姐。」",L"听筒里传来急促的敲击。有人把电话线咬断了。");
+            talk(s);sound(Sfx::Phone,157);apparition=2.4f;return;
+        }
     }
     if(room().id==39 && first){talk(recalledStory(4));return;}
     if(room().id==41 && first){talk(postStory(0));return;}
@@ -217,7 +229,10 @@ void Game::finish(int id,bool replay){
         give(Post);run().phones|=bit(41);
         data.endings|=(1u<<id);data.wins++;mark();
         uint64_t& record=data.records[slot][id];
-        if(!run().assisted&&(!record||run().ticks<record)){record=run().ticks;freshRecord=true;}
+        if(!run().assisted&&(!record||run().ticks<record)){
+            record=run().ticks;freshRecord=true;
+            if(slot==1)data.bestSeeds[id]=run().seed;
+        }
     }
     setMode(Mode::Ending);sound(Sfx::Finish,240,id);
 }
@@ -237,8 +252,8 @@ void Game::menu(Input in){
     switch(mode){
     case Mode::Title:
         if(dy){
-            progress(dy,6);
-            if(cursor==0&&!availableSlots())cursor=wrap(cursor+dy,6);
+            progress(dy,7);
+            if(cursor==0&&!availableSlots())cursor=wrap(cursor+dy,7);
         }
         if(cancel){confirm(Question::Exit);break;}
         if(!ok)break;
@@ -253,10 +268,16 @@ void Game::menu(Input in){
             if(data.runs[0].active)confirm(Question::Replace);else start(0,0);
             break;
         case 2:custom=daily;setMode(Mode::Seed);break;
-        case 3:setMode(Mode::Archive);break;
+        case 3:tab=0;setMode(Mode::Archive);break;
         case 4:previous=Mode::Title;setMode(Mode::Options);break;
-        case 5:confirm(Question::Exit);break;
+        case 5:copyStatus=0;copyRequest=-1;setMode(Mode::About);break;
+        case 6:confirm(Question::Exit);break;
         }
+        break;
+    case Mode::About:
+        if(dy||dx){progress(dy?dy:dx,2);copyStatus=0;}
+        if(cancel){copyRequest=-1;setMode(Mode::Title,5);sound(Sfx::Move);}
+        else if(ok){copyRequest=cursor;copyStatus=0;modeTime=0;sound(Sfx::Ok);}
         break;
     case Mode::Continue:
         progress(dy?dy:dx,2);
@@ -395,7 +416,11 @@ void Game::menu(Input in){
         if(modeTime>.45f&&(ok||cancel))returnToTitle();
         break;
     case Mode::Archive:
-        progress(dy?dy:dx,4);
+        progress(dy,4);
+        if(dx){tab^=1;sound(Sfx::Page);}
+        if(in.tap(Dash)&&tab&&cursor<3&&data.bestSeeds[cursor]){
+            custom=data.bestSeeds[cursor];setMode(Mode::Seed);sound(Sfx::Ok);break;
+        }
         if(cancel)setMode(Mode::Title,3);
         else if(ok && (cursor==3?data.post!=0:(data.endings&bit(cursor))!=0))finish(cursor,true);
         break;
@@ -430,13 +455,14 @@ void Game::play(Input in){
         if(in.tap(Use)||(target.door==2&&in.tap(Up))||(target.door==3&&in.tap(Down)))interact(target);
     }
     if(mode!=Mode::Playing || before!=room().id)return;
+    disturbance();
     if(currentPair())relays();
     if(win>0)return;
     hazards();
     if(fighting()&&mode==Mode::Playing)boss();
 }
 void Game::decay(){
-    fade(travel);fade(banner);fade(beat);fade(hintTime);fade(toastTime);
+    fade(travel);fade(banner);fade(beat);fade(hintTime);fade(toastTime);fade(apparition);
     fade(signal);fade(doorWait);fade(homeTap);fade(flash);
     shake=std::max(0.f,shake-21*Step);
     fade(p.invul);fade(p.land);fade(p.cooldown);fade(p.stun);fade(p.drop);
@@ -684,6 +710,23 @@ void Game::restore(){
     run().hp=hpMax();
     enter(run().room,run().spawnX,run().spawnY,false);
     sound(Sfx::Breath);
+}
+// These encounters can startle but never hurt or take control of the player.
+void Game::disturbance(){
+    int id=room().id;
+    auto once=[&](int index,float x,float seconds,Sfx fx){
+        if(run().seen&bit(index))return;
+        run().seen|=bit(index);apparition=seconds;sound(fx,x);
+    };
+    if(id==0 && p.x>277)once(18,399,1.25f,Sfx::Fall);
+    if(id==4 && p.x<260)once(19,212,1.9f,Sfx::Maw);
+    if(id==10 && has(West)&&p.y>200)once(20,63,2.5f,Sfx::Breath);
+    if(id==20 && has(East)&&p.y>200)once(21,360,2.4f,Sfx::Phone);
+    if(id==27 && std::abs(p.x-240)<100)once(22,230,3.3f,Sfx::Maw);
+    if(id==30 && std::abs(p.x-240)<120)once(23,270,2.8f,Sfx::Page);
+    if(id==31 && p.x<250)once(24,110,2.2f,Sfx::Train);
+    if(id==34 && p.x>215)once(25,214,2.5f,Sfx::Breath);
+    if(id==39 && p.x>274)once(26,422,2.1f,Sfx::Phone);
 }
 void Game::hazards(){
     const auto& r=room();

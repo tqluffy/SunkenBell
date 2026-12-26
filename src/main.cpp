@@ -5,6 +5,7 @@
 #include <memory>
 #include <string>
 #include <cstdint>
+#include <cstring>
 
 namespace tide {
 namespace {
@@ -50,6 +51,19 @@ void help(bool error){
         int n=WideCharToMultiByte(CP_UTF8,0,Usage,-1,bytes,int(sizeof bytes),nullptr,nullptr);
         if(n>0)WriteFile(out,bytes,DWORD(n-1),&written,nullptr);
     }else MessageBoxW(nullptr,Usage,WindowName,MB_OK|(error?MB_ICONWARNING:MB_ICONINFORMATION));
+}
+bool copyText(HWND window,const wchar_t* value){
+    const SIZE_T bytes=(std::wcslen(value)+1)*sizeof(wchar_t);
+    HGLOBAL text=GlobalAlloc(GMEM_MOVEABLE,bytes);
+    if(!text)return false;
+    void* ptr=GlobalLock(text);
+    if(!ptr){GlobalFree(text);return false;}
+    std::memcpy(ptr,value,bytes);GlobalUnlock(text);
+    if(!OpenClipboard(window)){GlobalFree(text);return false;}
+    bool ok=EmptyClipboard()&&SetClipboardData(CF_UNICODETEXT,text)!=nullptr;
+    CloseClipboard();
+    if(!ok)GlobalFree(text);
+    return ok;
 }
 int64_t counter(){LARGE_INTEGER n;QueryPerformanceCounter(&n);return n.QuadPart;}
 
@@ -250,6 +264,10 @@ struct Window {
             }
         }else taps=in.pressed;
         if(game.quitting)return;
+        if(game.mode==Mode::About && game.copyRequest>=0 && game.copyRequest<2){
+            game.copyStatus=copyText(hwnd,Contacts[game.copyRequest])?1:-1;
+            game.copyRequest=-1;
+        }
         if(fullscreen!=bool(game.options().fullscreen))toggle(!fullscreen);
         audio.update(game,active);
         renderer.draw(game);

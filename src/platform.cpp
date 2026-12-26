@@ -39,6 +39,7 @@ struct Bytes {
             field(r.assisted);field(r.room);field(r.spawnX);field(r.spawnY);field(r.hp);
         }
         for(auto& row:p.records)for(auto& ticks:row)field(ticks);
+        for(auto& n:p.bestSeeds)field(n);
         field(p.endings);field(p.last);field(p.relics);field(p.wins);field(p.post);
         auto& s=p.opts;
         field(s.volume);field(s.brightness);field(s.assist);field(s.shake);
@@ -218,7 +219,7 @@ void Audio::update(Game& g,bool active){
         device->risk.store(g.mode!=Mode::Playing?0:g.run().hp==1?100:g.fighting()? 70+5:g.hunter.time>0? 70:0);
         device->pause.store(g.mode!=Mode::Playing&&g.mode!=Mode::Title&&g.mode!=Mode::Ending);
         device->volume.store(g.options().volume);
-        for(auto& s:g.sounds)device->enqueue(s);
+        if(active&&g.options().volume)for(auto& s:g.sounds)device->enqueue(s);
         suspend(!active||!g.options().volume);
     }
     g.sounds.n=0;

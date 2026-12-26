@@ -57,7 +57,7 @@ void nav(Canvas& c,const Game& g,int y,const wchar_t* a=L"选择",const wchar_t*
     key(c,224,y,g.pad?"A":"E",Gold);c.text(243,y-1,b,Bone);
     key(c,300,y,g.pad?"B":"ESC",Dim);c.text(g.pad?318:330,y-1,L"返回",Dim);
 }
-const wchar_t* choices[]={L"继续下潜",L"新的故事",L"异潮挑战",L"潮汐档案",L"游戏设置",L"退出游戏"};
+const wchar_t* choices[]={L"继续下潜",L"新的故事",L"异潮挑战",L"潮汐档案",L"游戏设置",L"关于作者",L"退出游戏"};
 const wchar_t* pauseItems[]={L"继续下潜",L"查看地图",L"潜水日志",L"操作手册",L"本室重试",L"游戏设置",L"返回标题"};
 }
 void Renderer::titleLogo(){
@@ -84,9 +84,9 @@ void Renderer::menu(const Game& g){
     auto& c=image;
     switch(g.mode){
     case Mode::Title:{
-        for(int i=0;i<6;i++){
+        for(int i=0;i<7;i++){
             bool active=g.cursor==i,disabled=i==0&&!g.availableSlots();
-            int y=122+19*i;
+            int y=117+17*i;
             Ink text=disabled?0x425257:active?Pearl:0x94aaa9;
             if(active){
                 selection(c, 60,y-2,124,18,47);
@@ -98,6 +98,51 @@ void Renderer::menu(const Game& g){
         c.micro(17,254,"V0.1.0",0x62777a);
         c.micro(460,254,"03 : 17",0x76a099,R,2);
         c.text(78,246,g.pad?L"十字键  选择     A  确定":L"↑ ↓  选择     回车  确定",0x92a3a2);
+        break;
+    }
+    case Mode::About:{
+        // A return-address slip with a perforated stamp and a round postmark.
+        fog(c,135);
+        constexpr Ink paper=0xe2c798,ink=0x241d24,sepia=0x7e5039,redInk=0xa13927;
+        c.wash(61,34,366,191,Black,176);
+        c.grad(56,29,368,190,0xedd9ad,0xc8a776);
+        c.rect(61,34,358,180,paper);
+        c.box(63,36,354,176,0xaa8555);
+        for(int i=0;i<33;i++){
+            int x=62+i*11;c.line(x,29,x+3,31,(i%2)?redInk:0x355052);
+            c.line(x,216,x+3,218,(i%2)?redInk:0x355052);
+        }
+        Dice rng{22822};c.speck(57,29,366,189,6,rng);
+        c.text(84,51,L"关于作者",redInk,14,L,2);
+        c.micro(164,56,"/   RETURN ADDRESS",sepia,L,1);
+        c.text(81,76,Creator,ink,24,L,2);
+        c.rect(349,47,45,52,redInk);c.box(352,50,39,46,paper);
+        for(int i=0;i<9;i++){
+            c.oval(351+5*i,47,1,1,paper);c.oval(351+5*i,98,1,1,paper);
+        }
+        for(int j=0;j<10;j++){
+            c.oval(349,50+5*j,1,1,paper);c.oval(393,50+5*j,1,1,paper);
+        }
+        art::bell(c,371,78,21,0xf9db8a,false,true);
+        c.micro(371,88,"03.17",paper,C,1);
+        for(int j=0;j<3;j++)for(int x=331;x<=401;x++)c.dot(x,84+4*j+ir(2*std::sin(x*.23f)),0x36222a,124);
+        c.ring(328,88,22,22,0x71372c,205);c.ring(328,88,19,19,0x71372c,161);
+        c.text(328,81,L"雾汀",0x76372b,12,C);
+        rule(c,81,114,318,0x9d764a);
+        for(int i=0;i<2;i++){
+            int top=126+32*i;bool on=g.cursor==i;Ink col=on?Pearl:ink;
+            if(on){c.rect(79,top-2,321,27,0x263b3f);c.h(79,top-2,3,redInk);}
+            c.text(93,top+3,i?L"网页":L"邮箱",on?Gold:sepia,14,L,2);
+            c.text(154,top+1,Contacts[i],col,16);
+            if(on){
+                c.box(375,top+5,8,9,Dim);c.rect(378,top+8,8,9,0x263b3f);c.box(378,top+8,8,9,Gold);
+            }
+        }
+        if(g.copyStatus && g.modeTime<2.2f){
+            const wchar_t* state=g.copyStatus<0?L"剪贴板正忙，请重试":g.cursor?L"已复制网址":L"已复制邮箱地址";
+            c.text(240,193,state,redInk,12,C);
+        }else c.micro(240,197,"WUTING    /    SUNKEN BELL",sepia,C,2);
+        c.text(240,237,g.pad?L"方向键  选择      A  复制      B  返回":L"↑ ↓  选择      回车  复制      Esc  返回",Bone,12,C);
         break;
     }
     case Mode::Pause:{
@@ -413,7 +458,7 @@ void Renderer::dialog(const Game& g){
 void Renderer::overlays(const Game& g){
     auto& c=image;
     switch(g.mode){
-    case Mode::Title:case Mode::Continue:case Mode::Pause:case Mode::Confirm:case Mode::Seed:menu(g);break;
+    case Mode::Title:case Mode::About:case Mode::Continue:case Mode::Pause:case Mode::Confirm:case Mode::Seed:menu(g);break;
     case Mode::Map:atlas(g);break;
     case Mode::Options:options(g);break;
     case Mode::Journal:book(g);break;
@@ -463,7 +508,7 @@ void Renderer::overlays(const Game& g){
     }
     case Mode::Archive:{
         fog(c);panel(c, 60, 20+3,360,224);
-        titleText(c,81,39,L"潮汐档案","ARCHIVE",318);
+        titleText(c,81,39,L"潮汐档案",g.tab?"<  UNDERTOW  >":"<  STORY  >",318);
         wchar_t text[92];
         std::swprintf(text,92,L"结局 %d / 3      遗物 %d / 12       返航 %u 次",bits(g.data.endings),bits(g.data.relics),g.data.wins);
         c.text(240,72,text,Dim,12,C);
@@ -475,12 +520,16 @@ void Renderer::overlays(const Game& g){
             if(i==3){
                 c.text(378,top+2,known?L"番外来信":L"通关后沿线电话",Dim,12,R);
             }else if(known){
-                char num[32];uint64_t ticks=g.data.records[0][i];
+                char num[32];uint64_t ticks=g.data.records[g.tab][i];
                 if(ticks)clockText(num,sizeof num,ticks);else std::snprintf(num,sizeof num,"--:--:--");
                 c.micro(378,top+5,num,Bone,R);
+                if(g.tab&&g.data.bestSeeds[i]){
+                    std::snprintf(num,sizeof num,"#%06u",g.data.bestSeeds[i]);
+                    c.micro(295,top+5,num,Dim,R);
+                }
             }
         }
-        c.text(240,193,L"右侧为故事模式最佳时间，选择已解锁的结局可重看",Dim,12,C);
+        c.text(240,193,g.tab?(g.pad?L"异潮最佳时间　左右切换　Y 使用纪录潮号":L"异潮最佳时间　左右切换　Shift 使用纪录潮号"):L"故事最佳时间　左右切换模式　确定键回看结局",Dim,12,C);
         nav(c,g,222,L"选择",L"回看");break;
     }
     case Mode::Credits:{
@@ -494,7 +543,7 @@ void Renderer::overlays(const Game& g){
         std::swprintf(text,100,L"遗物 %d / 12      敲铃 %u      死亡 %u",bits(g.run().relics),g.run().rings,g.run().deaths);
         c.text(240,136,text,Bone,12,C);
         c.text(240,158,g.freshRecord?L"新的最佳时间":g.run().assisted?L"辅助潜水已开启":L"本次航行已记入档案",Teal,12,C);
-        c.text(240,184,g.has(Letter)?L"谢谢你听到最后。原存档可以继续探索。":L"通关后继续游戏，在电话中选择「夜间投递」进入番外。",Dim,12,C);
+        c.text(240,184,g.has(Letter)?L"谢谢你听到最后。原存档可以继续探索。":L"继续游戏，在电话中选择「夜间投递」进入番外。",Dim,12,C);
         rule(c,104,207,272);c.text(240,221,g.pad?L"A  返回标题":L"回车  返回标题",Gold,12,C);break;
     }
     default:break;

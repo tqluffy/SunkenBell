@@ -162,7 +162,14 @@ void complete(uint32_t seed,bool right){
 }
 void controls(){
     Game g;g.init({},261226,5);
-    CHECK(g.cursor==1);tap(g,Use);dismiss(g);tick(g,85);
+    CHECK(g.cursor==1);
+    for(int i=0;i<4;i++)tap(g,Down);
+    tap(g,Use);CHECK(g.mode==Mode::About&&g.copyRequest==-1&&!g.isPlayView());
+    CHECK(std::wcscmp(Creator,L"风风风风风子")==0);
+    tap(g,Use);CHECK(g.copyRequest==0&&std::wcscmp(Contacts[0],L"support@zhtianqi.cn")==0);
+    tap(g,Down);tap(g,Use);CHECK(g.copyRequest==1&&std::wcscmp(Contacts[1],L"https://zhtianqi.cn")==0);
+    tap(g,Back);CHECK(g.mode==Mode::Title&&g.cursor==5&&g.copyRequest==-1);
+    tap(g,Down);tap(g,Down);CHECK(g.cursor==1);tap(g,Use);dismiss(g);tick(g,85);
     auto old=g.run().ticks;tap(g,Back);tick(g,19);CHECK(g.run().ticks==old);
     tap(g,Down);tap(g,Use);CHECK(g.mode==Mode::Map);
     tap(g,BookKey);CHECK(g.mode==Mode::Journal);

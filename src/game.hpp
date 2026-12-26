@@ -23,7 +23,7 @@ enum class Sfx : uint8_t {
 struct Sound { Sfx type; float pan; int pitch; };
 enum class Mode {
     Title, Continue, Confirm, Seed, Options, Playing, Talk, Map, Journal, Pause,
-    Phone, Dying, Ending, Archive, Manual, Credits
+    Phone, Dying, Ending, Archive, Manual, Credits, About
 };
 enum class Question { Replace, Exit, ToTitle, Sever, Signal, Recall };
 enum class Event { None, Roots, Wave, Beam, Rush };
@@ -33,6 +33,10 @@ struct Particle {
     Fx type=Fx::Spark;
     int variant=0;
 };
+inline constexpr wchar_t Creator[]=L"风风风风风子";
+inline constexpr wchar_t ContactMail[]=L"support@zhtianqi.cn";
+inline constexpr wchar_t ContactWeb[]=L"https://zhtianqi.cn";
+inline constexpr const wchar_t* Contacts[]={ContactMail,ContactWeb};
 struct Settings {
     int32_t volume=7, brightness=2, assist=0, shake=1, clock=0, fps120=0, fullscreen=0;
 };
@@ -44,6 +48,7 @@ struct Run {
 struct Profile {
     Run runs[2]{};
     uint64_t records[2][3]{};
+    uint32_t bestSeeds[3]{};
     uint32_t endings=0, last=0, relics=0, wins=0, post=0;
     Settings opts{};
 };
@@ -86,6 +91,7 @@ struct Game {
     World world{};
     Profile data{};
     int slot=0, selectedSlot=0;
+    int copyRequest=-1,copyStatus=0;
     Mode mode=Mode::Title, previous=Mode::Title, returnPage=Mode::Title;
     Question question=Question::Replace;
     int cursor=1, oldCursor=0, page=0, sub=0, tab=0;
@@ -104,7 +110,7 @@ struct Game {
     Hunter hunter{};
     Attack attack{};
     int sequence=0,attackNo=0,homeCount=0;
-    float beat=0,win=0,signal=0;
+    float beat=0,win=0,signal=0,apparition=0;
     bool saveOnResume=false;
     Dice effects{12345};
     std::array<Particle,192> particles{};
@@ -162,6 +168,7 @@ struct Game {
     void boss();
     void decay();
     void restore();
+    void disturbance();
     void wakeRoom(bool first);
     void returnToTitle();
     void progress(int delta,int count);

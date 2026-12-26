@@ -72,7 +72,9 @@ void gallery(Renderer& r,Game& g,const fs::path& root,int zoom){
         r.draw(g);if(!writer.write(root/file,r.image,zoom))throw std::runtime_error("PNG encoding failed");
     };
     g.init({},261226,55);g.uiTime=1.18f;
-    save(L"title.png");g.start(0,0);g.travel=0;save(L"opening.png");
+    save(L"title.png");g.cursor=5;save(L"author-entry.png");
+    g.setMode(Mode::About);save(L"author.png");g.cursor=1;save(L"author-web.png");
+    g.start(0,0);g.travel=0;save(L"opening.png");
     for(int id=0;id<RoomCount;id++){
         pose(g,id);
         wchar_t file[64];std::swprintf(file,64,L"room-%02d.png",id);

@@ -87,11 +87,11 @@ void nativeFiles(){
     Game g;g.init({},210911,3021);
     g.start(0,0);g.run().flags=Tools;g.run().ticks=0x100000048ull;g.run().rings=85;
     g.start(1,123456);g.enter(28,349,Ground);
-    g.data.opts.clock=1;g.data.records[1][2]=0x200000537ull;g.data.endings=4;
+    g.data.opts.clock=1;g.data.records[1][2]=0x200000537ull;g.data.bestSeeds[2]=123456;g.data.endings=4;
     p=g.data;
     require(s.save(p),"Failed to write first save");
     require(s.load(loaded)==LoadResult::Current,"First save unreadable");
-    require(loaded.runs[0].ticks==p.runs[0].ticks&&loaded.records[1][2]==p.records[1][2]&&loaded.runs[1].seed==123456&&
+    require(loaded.runs[0].ticks==p.runs[0].ticks&&loaded.records[1][2]==p.records[1][2]&&loaded.runs[1].seed==123456&&loaded.bestSeeds[2]==123456&&
         loaded.runs[1].phones==p.runs[1].phones&&loaded.opts.clock&&loaded.last==1,"Fields lost on save roundtrip");
     p.runs[0].rings=86;
     require(s.save(p),"Second write failed");
