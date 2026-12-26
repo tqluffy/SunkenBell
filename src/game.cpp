@@ -519,10 +519,11 @@ void Game::play(Input in){
     if(in.tap(Back)){setMode(Mode::Pause);sound(Sfx::Move);return;}
     if(in.tap(MapKey)){previous=Mode::Playing;setMode(Mode::Map,room().id);sound(Sfx::Page);return;}
     if(in.tap(BookKey)){previous=Mode::Playing;tab=0;setMode(Mode::Journal);sound(Sfx::Page);return;}
-    if(in.down(Retry)){
+    if(!in.down(Retry)){retryLatched=false;retryTime=0;}
+    else if(!retryLatched){
         retryTime+=Step;
-        if(retryTime>.72f){restore();return;}
-    }else retryTime=0;
+        if(retryTime>.72f){retryLatched=true;restore();return;}
+    }
     ++run().ticks;
     if(freeze>0){fade(freeze);return;}
     playTime+=Step;roomTime+=Step;

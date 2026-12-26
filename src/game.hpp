@@ -99,7 +99,7 @@ struct Game {
     int pageAt=0, ending=-1;
     bool fromArchive=false, freshRecord=false;
     uint32_t daily=100101, custom=100101, entropy=1337;
-    bool quitting=false,dirty=false,pad=false,saveFailed=false,silent=false;
+    bool quitting=false,dirty=false,pad=false,saveFailed=false,silent=false,retryLatched=false;
     float uiTime=0,modeTime=0,playTime=0,roomTime=0,freeze=0;
     float shake=0,flash=0,travel=0,banner=0,hintTime=0,toastTime=0;
     float retryTime=0,saveLight=0,homeTap=0,doorWait=0;

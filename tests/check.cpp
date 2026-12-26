@@ -144,13 +144,52 @@ void layout(Renderer& r,Game& g){
     for(int j=0;j<4;j++){g.finish(j);r.draw(g);}
     std::printf("Dialogue layout: %d lines checked, widest %d/403 px. All remixed scenes and overlays drawn.\n",total,widest);
 }
+// Scale into another DIB with precisely the same Win32 blit used by the
+// application. It measures software scaling, not scan-out or compositor time.
+void blitBench(Renderer& renderer,Game& game,int count){
+    HDC dc=CreateCompatibleDC(nullptr);
+    if(!dc)throw std::runtime_error("No offscreen device context");
+    BITMAPINFO source{},target{};
+    auto& header=source.bmiHeader;
+    header.biSize=sizeof(BITMAPINFOHEADER);header.biPlanes=1;header.biBitCount=32;
+    header.biWidth=W;header.biHeight=-H;header.biCompression=BI_RGB;
+    target=source;target.bmiHeader.biWidth=W*4;target.bmiHeader.biHeight=-H*4;
+    Ink* pixels=nullptr;
+    HBITMAP dib=CreateDIBSection(dc,&target,DIB_RGB_COLORS,reinterpret_cast<void**>(&pixels),nullptr,0);
+    if(!dib){DeleteDC(dc);throw std::runtime_error("Cannot allocate target DIB");}
+    auto old=SelectObject(dc,dib);
+    SetStretchBltMode(dc,COLORONCOLOR);
+    std::vector<double> times;
+    pose(game,19);
+    for(int i=0;i<count+3;i++){
+        game.playTime+=1.f/60;game.roomTime+=1.f/60;
+        auto start=Clock::now();
+        renderer.draw(game);
+        int height=StretchDIBits(dc,0,0,W*4,H*4,0,0,W,H,renderer.image.pix.data(),&source,DIB_RGB_COLORS,SRCCOPY);
+        GdiFlush();auto stop=Clock::now();
+        if(height<=0)throw std::runtime_error("GDI failed to scale a frame");
+        if(i>=3)times.push_back(std::chrono::duration<double,std::milli>(stop-start).count());
+    }
+    bool match=true;
+    for(int j=0;j<H;j+=7)for(int i=0;i<W;i+=5){
+        auto rgb=pixels[(4*j+1)*W*4+4*i+2]&0xffffff;
+        if(rgb!=renderer.image.at(i,j))match=false;
+    }
+    SelectObject(dc,old);DeleteObject(dib);DeleteDC(dc);
+    if(!match)throw std::runtime_error("GDI pixel test failed");
+    std::sort(times.begin(),times.end());
+    double sum=0;for(auto x:times)sum+=x;
+    std::printf("Boss scene plus GDI 1920x1080 memory blit, %zu frames: mean %.3f ms, p95 %.3f ms, p99 %.3f ms.\n",
+        times.size(),sum/times.size(),times[(times.size()-1)*95/100],times[(times.size()-1)*99/100]);
+}
 void bench(Renderer& r,Game& g,int frames){
     g.init({},261226,221);g.start(0,0);
     unsigned guard=0;
-    std::vector<double> timings;
+    std::vector<double> timings,firstFrame;
     for(int id=-1;id<RoomCount;id++){
         if(id<0)g.setMode(Mode::Title);else pose(g,id);
-        r.draw(g);
+        auto begin=Clock::now();r.draw(g);
+        firstFrame.push_back(std::chrono::duration<double,std::milli>(Clock::now()-begin).count());
         for(int i=0;i<frames;i++){
             g.uiTime+=Step*2;g.playTime+=Step*2;g.roomTime+=Step*2;
             auto a=Clock::now();r.draw(g);auto b=Clock::now();
@@ -163,6 +202,10 @@ void bench(Renderer& r,Game& g,int frames){
     auto q=[&](int pct){return timings[(timings.size()-1)*pct/100];};
     std::printf("Cached software renderer, %zu frames (no display, no sleeping): mean %.3f ms, p50 %.3f ms, p95 %.3f ms, p99 %.3f ms, max %.3f ms. Result %08x.\n",
         timings.size(),sum/timings.size(),q(50),q(95),q(99),q(100),guard);
+    std::sort(firstFrame.begin(),firstFrame.end());
+    std::printf("Room changes including static scenery, %zu scenes: median %.3f ms, p95 %.3f ms, max %.3f ms.\n",
+        firstFrame.size(),firstFrame[firstFrame.size()/2],firstFrame[(firstFrame.size()-1)*95/100],firstFrame.back());
+    blitBench(r,g,frames<5?3:frames*2);
 }
 void help(){
     std::puts("tide_check - native renderer verification tools\n"

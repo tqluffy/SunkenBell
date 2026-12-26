@@ -91,6 +91,9 @@ void physical(){
     CHECK(g.run().hp==hp-1 && g.p.y==Ground);
     tick(g,95);g.run().hp=1;g.p.invul=0;g.hurt(1);CHECK(g.mode==Mode::Dying);
     tick(g,168);CHECK(g.mode==Mode::Playing&&g.run().hp==g.hpMax()&&g.run().deaths==1);
+    tick(g,220,Retry);
+    CHECK(g.retryLatched && g.roomTime>.87f);
+    tick(g,1);CHECK(!g.retryLatched);
     g.enter(5,410,Ground);tap(g,Ring);CHECK(g.hunter.time>2);
     tick(g,148);CHECK(std::abs(g.hunter.x-410)<2);
     g.enter(7,330,Ground);tick(g,70);
