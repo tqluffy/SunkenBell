@@ -197,7 +197,7 @@ struct Builder {
 
         across(0,1);across(1,24,Tools);
         shaft(2,240,Ground,1,423,Ground);
-        across(3,2);across(4,3);across(5,4,0,Solved);across(6,5);
+        across(3,2);across(4,3);across(5,4);across(6,5,0,Solved);
         across(7,6,0,Boot);shaft(8, 60,Ground,7, 60,Ground,0,Boot);
         across(8,9,Solved);across(9,10,Defeated);across(10,11,West);across(11,12);
         shaft(12,401,Ground,3,59,Ground,0,West);

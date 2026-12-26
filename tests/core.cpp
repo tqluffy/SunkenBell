@@ -1,0 +1,191 @@
+#include "game.hpp"
+#include "synth.hpp"
+#include <algorithm>
+#include <array>
+#include <cstdio>
+#include <cstring>
+#include <cstdlib>
+#include <cwchar>
+#include <initializer_list>
+
+using namespace tide;
+namespace {
+int checks=0;
+#define CHECK(e) do{++checks;if(!(e)){std::fprintf(stderr,"failed at %s(%d): %s\n",__FILE__,__LINE__,#e);std::exit(1);}}while(0)
+void tick(Game& g,int n,uint32_t keys=0,uint32_t tapped=0){
+    for(int i=0;i<n;i++){
+        g.sounds.n=0;g.tick({keys,i==0?tapped:0});
+    }
+}
+void tap(Game& g,uint32_t key){tick(g,1,key,key);}
+void dismiss(Game& g){
+    if(g.mode==Mode::Talk){tick(g,18);tap(g,Back);}
+    CHECK(g.mode==Mode::Playing);
+}
+void graph(uint32_t seed){
+    World w;w.build(seed);
+    uint64_t visited=1;
+    int items=0,phones=0,bosses=0;
+    for(int i=0;i<RoomCount;i++){
+        auto& r=w[i];
+        CHECK(r.id==i && r.floors.n>0 && *r.name);
+        for(int j=0;j<i;j++)CHECK(r.col!=w[j].col || r.row!=w[j].row);
+        for(auto& pl:r.floors)CHECK(pl.x>=0 && pl.x+pl.w<=W && pl.w>0 && pl.y<=Ground && pl.y>=44);
+        for(int k:r.pattern)CHECK(k>=0 && k<r.knots.n);
+        if(r.boss)++bosses;
+        for(int k=0;k<4;k++){
+            auto& e=r.exits[k];if(e.target<0)continue;
+            auto& a=w[e.target];
+            CHECK(a.exits[k^1].target==i);
+            CHECK(a.col==r.col+(k==0?-1:k==1?1:0));
+            CHECK(a.row==r.row+(k==2?-1:k==3?1:0));
+            bool stands=false;
+            for(auto& f:r.floors)
+                if(f.y==e.y && f.kind!=Kind::Echo && e.x>=f.x && e.x<=f.x+f.w)stands=true;
+            CHECK(stands);
+        }
+        for(auto& it:r.items){
+            if(it.type==Object::Memory){CHECK(Relics[it.id]==i);++items;}
+            if(it.type==Object::Phone)++phones;
+        }
+    }
+    uint32_t abilities=0;
+    for(int pass=0;pass<RoomCount;pass++){
+        for(int i=0;i<RoomCount;i++)if(visited&bit(i)){
+            for(auto& it:w[i].items){
+                if(it.type==Object::Boot)abilities|=Boot;
+                if(it.type==Object::Lung)abilities|=Lung;
+                if(it.type==Object::Lever||it.type==Object::Bell)abilities|=it.id;
+            }
+            for(auto& e:w[i].exits)if(e.target>=0 && !(e.need&~(abilities|Solved|Defeated)))visited|=bit(e.target);
+        }
+    }
+    CHECK(bits(visited)==RoomCount && items==MemoryCount && phones==TelCount && bosses==4);
+    CHECK(abilities==(Tools|Fuses|Bells));
+}
+void physical(){
+    Game g;g.start(0,0);dismiss(g);
+    tap(g,Jump);tick(g,46,Jump);
+    CHECK(g.p.y<Ground-55 && g.p.y>Ground-61);
+    tick(g,59);CHECK(g.p.on>=0);
+    tap(g,Jump);tick(g,20);CHECK(g.p.y>Ground-22);
+    tick(g,60);CHECK(g.p.on>=0);
+    g.give(Tools);tap(g,Jump);tick(g,43,Jump);tap(g,Jump);tick(g,44,Jump);
+    CHECK(g.p.y<Ground-100 && g.p.airUsed);
+    auto x=g.p.x;tap(g,Right|Dash);tick(g,19,Right);
+    CHECK(g.p.x-x>=58 && g.p.boostUsed);
+    g.enter(2,240,140);g.run().hp=3;
+    tap(g,Down|Jump);tick(g,70);
+    CHECK(g.p.y==Ground);
+    g.enter(1,80,Ground);tap(g,Ring);CHECK(g.ring.reveal>4);
+    tick(g,603);CHECK(g.ring.reveal==0);
+    g.p.y=251;g.p.on=-1;g.p.invul=0;int hp=g.run().hp;tick(g,1);
+    CHECK(g.run().hp==hp-1 && g.p.y==Ground);
+    tick(g,95);g.run().hp=1;g.p.invul=0;g.hurt(1);CHECK(g.mode==Mode::Dying);
+    tick(g,168);CHECK(g.mode==Mode::Playing&&g.run().hp==g.hpMax()&&g.run().deaths==1);
+    g.enter(5,410,Ground);tap(g,Ring);CHECK(g.hunter.time>2);
+    tick(g,148);CHECK(std::abs(g.hunter.x-410)<2);
+    g.enter(7,330,Ground);tick(g,70);
+    g.p.on=-1;g.p.coyote=.07f;g.p.y=221;tap(g,Jump);CHECK(g.p.vy<-280&&!g.p.airUsed);
+}
+void collect(Game& g,Object type){
+    for(auto& it:g.room().items)if(it.type==type){
+        g.p.x=float(it.x);g.p.y=float(it.y);
+        auto target=g.nearTarget();CHECK(target.item==&it);g.interact(target);dismiss(g);return;
+    }
+    CHECK(false);
+}
+// Checks story/gate state in both acquisition orders. Movement is exercised
+// separately, so these tests can isolate a broken dependency or checkpoint.
+void route(Game& g,std::initializer_list<int> path){
+    for(int id:path){
+        auto& r=g.room();
+        if(g.currentKnot()){
+            int steps=r.pattern.n;
+            for(int j=0;j<steps;j++){
+                auto k=g.currentKnot();CHECK(k);
+                g.p.x=float(k->x);g.p.y=float(k->y+12);g.chime();CHECK(g.sequence==j+1);
+            }
+            CHECK(g.cleared());
+            if(r.boss){tick(g,150);dismiss(g);}
+        }
+        int idx=r.via(id);CHECK(idx>=0);
+        if(!g.open(r.exits[idx]))std::fprintf(stderr,"Door %d -> %d, need %u, flags %u, solved %d\n",r.id,id,r.exits[idx].need,g.run().flags,int(g.cleared()));
+        CHECK(g.open(r.exits[idx]));
+        g.useDoor(idx);CHECK(g.room().id==id);dismiss(g);CHECK(validProfile(g.data));
+    }
+}
+void west(Game& g){
+    route(g,{3,4,5,6});CHECK(!g.open(g.room().exits[0]));collect(g,Object::Boot);
+    route(g,{7,8,9,10});collect(g,Object::Bell);route(g,{11,12,3,2});
+}
+void east(Game& g){
+    route(g,{13,14,15,16});CHECK(!g.open(g.room().exits[1]));collect(g,Object::Lung);
+    route(g,{17,18,19,20});collect(g,Object::Bell);route(g,{21,22,13,2});
+}
+void complete(uint32_t seed,bool right){
+    Game g;g.init({},261226,9773);g.start(seed?1:0,seed);dismiss(g);
+    route(g,{1});CHECK(!g.open(g.room().exits[1]));route(g,{2});
+    if(right){east(g);west(g);}else{west(g);east(g);}
+    CHECK(!g.open(g.room().exits[2]));
+    route(g,{1,24,28,29,30,31,32,33});collect(g,Object::Bell);CHECK(g.has(Bells));
+    CHECK(g.phoneCount()==7);
+    g.interact({&g.room().items[0],-1});
+    CHECK(g.mode==Mode::Phone);
+    g.cursor=0;tap(g,Use);CHECK(g.room().id==2);route(g,{34,36,35});
+    route(g,{36,35});collect(g,Object::Lever);
+    route(g,{36,37,36,37});collect(g,Object::Lever);route(g,{36,38,39});
+    CHECK(g.has(Fuses) && g.phoneCount()==TelCount);
+    g.p.x=60;g.interact(g.nearTarget());CHECK(g.mode==Mode::Confirm);
+    tap(g,Left);tap(g,Use);CHECK(g.mode==Mode::Ending&&g.ending==1);
+    CHECK(g.data.endings==2&&g.data.wins==1&&g.data.records[g.slot][1]);
+    g.resume(g.slot);CHECK(g.room().id==39);
+    g.p.x=420;g.interact(g.nearTarget());tap(g,Right);tap(g,Use);
+    CHECK(g.mode==Mode::Ending&&g.ending==0);
+    for(int n:Relics){
+        g.enter(n,50,Ground);collect(g,Object::Memory);
+    }
+    CHECK(g.hpMax()==7);g.enter(39,240,135);tap(g,Ring);tick(g,114);tap(g,Ring);
+    CHECK(g.mode==Mode::Confirm&&g.question==Question::Recall);
+    tap(g,Right);tap(g,Use);CHECK(g.mode==Mode::Ending && g.data.endings==7 && g.data.wins==3);
+    CHECK(validProfile(g.data));
+    Profile backup=g.data;backup.runs[g.slot].room=400;CHECK(!validProfile(backup));
+}
+void controls(){
+    Game g;g.init({},261226,5);
+    CHECK(g.cursor==1);tap(g,Use);dismiss(g);tick(g,85);
+    auto old=g.run().ticks;tap(g,Back);tick(g,19);CHECK(g.run().ticks==old);
+    tap(g,Down);tap(g,Use);CHECK(g.mode==Mode::Map);
+    tap(g,BookKey);CHECK(g.mode==Mode::Journal);
+    tap(g,Right);tap(g,Use);CHECK(g.mode==Mode::Manual);
+    tap(g,Back);tap(g,BookKey);CHECK(g.mode==Mode::Pause);tap(g,Back);
+    g.returnToTitle();tap(g,Down);tap(g,Use);CHECK(g.mode==Mode::Confirm);
+    tap(g,Use);CHECK(g.mode==Mode::Title&&g.run().ticks==old);
+    tap(g,Down);tap(g,Use);CHECK(g.mode==Mode::Seed);
+    tap(g,Up);CHECK(g.custom!=g.daily);tap(g,Ring);tap(g,Use);
+    CHECK(g.slot==1 && g.run().seed==g.daily && g.availableSlots()==2);
+    CHECK(g.data.runs[0].ticks==old);
+}
+void audio(){
+    Synth s;int16_t data[2048]{};int peak=0,above=0;
+    for(int n=0;n<200;n++){
+        if(n%6==1)s.trigger({Sfx((n/6)%26),.25f,2});
+        s.render(data,1024,n%6,.35f,8,false);
+        for(int value:data){peak=std::max(peak,std::abs(value));above+=std::abs(value)>180;}
+    }
+    CHECK(peak>2000 && peak<32200 && above>20000);
+    for(int n=0;n<20;n++)s.render(data,1024,0,0,0,true);
+    for(int value:data)CHECK(value==0);
+}
+}
+int main(int argc,char** argv){
+    if(argc>1){
+        std::printf("tide_tests - verify game logic and audio\nUsage: tide_tests [-h|--help]\nExample: tide_tests\nNo arguments: run tests. Exit 0 if successful, 1 on test failure, 2 on unknown option.\n");
+        return argc==2&&(!std::strcmp(argv[1],"--help")||!std::strcmp(argv[1],"-h"))?0:2;
+    }
+    for(unsigned i=0;i<=120;i++)graph(i*7901);
+    physical();controls();audio();
+    for(unsigned seed:{0u,1u,261226u,999999u,347392u}){complete(seed,false);complete(seed,true);}
+    std::printf("%d checks passed: 121 worlds, 10 progression routes, physics, menu, endings and stereo synthesis.\n",checks);
+    return 0;
+}

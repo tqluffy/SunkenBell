@@ -7,10 +7,10 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(CTest)
 
 if(MSVC)
-    add_compile_options(/utf-8 /W4 /permissive- /Zc:__cplusplus /EHsc /MP /Gy /Gw)
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:/utf-8;/W4;/permissive-;/Zc:__cplusplus;/EHsc;/Gy;/Gw>")
     add_link_options($<$<CONFIG:Release>:/OPT:REF> $<$<CONFIG:Release>:/OPT:ICF>)
 else()
-    add_compile_options(-Wall -Wextra -Wpedantic)
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-Wall;-Wextra;-Wpedantic>")
 endif()
 
 add_library(tide_core STATIC src/world.cpp src/story.cpp src/game.cpp src/synth.cpp)
@@ -19,6 +19,12 @@ target_compile_definitions(tide_core PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN UNICODE
 
 if(WIN32)
     enable_language(RC)
+    # Ninja 1.10 + a Chinese MSVC toolset under a UTF-8 developer shell:
+    # CMake can misread the /showIncludes probe as GBK. Restore the prefix
+    # so header changes invalidate object files in incremental builds.
+    if(CMAKE_CXX_CL_SHOWINCLUDES_PREFIX MATCHES "^娉ㄦ剰")
+        set(CMAKE_CL_SHOWINCLUDES_PREFIX "注意: 包含文件: ")
+    endif()
     add_library(tide_win STATIC src/paint.cpp src/scene.cpp src/art.cpp src/ui.cpp src/platform.cpp)
     target_link_libraries(tide_win PUBLIC tide_core user32 gdi32 winmm shell32)
     add_executable(SunkenBell WIN32 src/main.cpp assets/game.rc)
