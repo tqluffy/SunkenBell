@@ -1,10 +1,28 @@
 # 沉铃　Sunken Bell
 
-**v0.1.1 · 简体中文 / English**　[中文游玩须知](docs/游玩须知.txt) · [English player guide](docs/PLAY-en.txt)
+**[下载 Windows 版 · Download for Windows x64](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SunkenBell-v0.1.1-win64.zip)**　·　[发行页 / Release](https://github.com/tqluffy/SunkenBell/releases/tag/v0.1.1)　·　[55 秒实机演示 / Gameplay](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SunkenBell-English.mp4)
 
-On first launch the Windows display language selects Simplified Chinese for Chinese locales and English for all other languages. Use **Settings → Language** on the title or pause menu to switch at any time. Choose the first row and press Left, Right or Enter, or click it. The choice is saved independently of game progress.
+![沉铃标题画面。潜水员在海边仰望一口睁着眼睛的巨大铜钟。](docs/screenshots/title.png)
 
-一款支持简体中文和英文的离线单人恐怖探索游戏。凌晨三点十七分，乔禾接到了来自海床的电话。她带着父亲的旧手铃回到沉没的雾汀镇。铃声能让水面浮出旧路，也能告诉黑暗里的东西她在哪里。
+雾汀镇沉没十七年后，乔禾接到了一通来自儿时家中的电话。她带着父亲的旧手铃潜回海底。敲一下，水面上会浮出旧路。黑暗里的东西也会听见。
+
+Seventeen years after Wuting sank, Qiao He gets a call from her childhood home. She dives back down with her father's handbell. Ring it to reveal a path across the water. Whatever lives in the dark can hear it too.
+
+**v0.1.1 · 简体中文 / English · Windows x64 · 430.5 KiB EXE**
+
+下载上方 ZIP，解压后运行 `SunkenBell.exe`。游戏支持离线单人游玩，无需安装。也可[只下载可执行文件](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SunkenBell.exe)。
+
+Extract the ZIP and run `SunkenBell.exe`. Play offline with a keyboard or XInput controller. Choose **New Story** to begin. Use **Settings → Language** from the title or pause menu to switch languages at any time. The game remembers your choice.
+
+[中文游玩须知](docs/游玩须知.txt)　·　[English player guide](docs/PLAY-en.txt)　·　[SHA-256](https://github.com/tqluffy/SunkenBell/releases/download/v0.1.1/SHA256SUMS.txt)
+
+## 游戏画面 / Screenshots
+
+| 检票口 · Ticket Gate | 育苗室 · Nursery |
+| --- | --- |
+| ![A handbell reveals a path over the water](docs/screenshots/pier.png) | ![The flooded nursery](docs/screenshots/nursery.png) |
+| **红室 · Furnace Heart** | **终点站 · Pale Express** |
+| ![A wave of fire passes through the furnace room](docs/screenshots/furnace.png) | ![The Pale Express draws near](docs/screenshots/express.png) |
 
 ## 开始游玩
 
